@@ -1,0 +1,26 @@
+.mt-btn{width:100%;margin-top:10px;padding:14px;border:2px dashed #b8860b;border-radius:16px;background:#fff8e7;color:#5b3a1a;font:inherit;font-weight:700;cursor:pointer}
+.mt-overlay{position:fixed;inset:0;background:#f7f0dd;z-index:900;overflow:auto;padding:16px;direction:rtl}
+.mt-wrap{max-width:760px;margin:0 auto}
+.mt-head{display:flex;justify-content:space-between;align-items:center}
+.mt-head h2{color:#5b3a1a;margin:8px 0}
+.mt-close{border:1px solid #b8860b;background:#fff;border-radius:12px;padding:8px 14px;font:inherit;cursor:pointer}
+.mt-track{background:#fffdf6;border:1px solid #e3cf9e;border-radius:16px;padding:14px;margin:12px 0}
+.mt-track h3{margin:0 0 10px;color:#5b3a1a}
+.mt-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.mt-grid label{font-size:14px;color:#6b543a;display:flex;flex-direction:column;gap:4px}
+.mt-grid input,.mt-grid select{padding:10px;border:1px solid #d9c48f;border-radius:10px;font:inherit;background:#fff}
+.mt-prio{display:flex;gap:8px;align-items:center}
+.mt-prio button{border:1px solid #b8860b;background:#fff8e7;border-radius:10px;padding:6px 12px;font:inherit;cursor:pointer}
+.mt-actions{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0}
+.mt-actions button{flex:1;padding:14px;border-radius:14px;border:0;font:inherit;font-weight:700;cursor:pointer}
+.mt-gen{background:#5b3a1a;color:#fff}
+.mt-ex{background:#e9d8a6;color:#5b3a1a}
+.mt-day{background:#fffdf6;border:1px solid #e3cf9e;border-radius:16px;padding:14px;margin:12px 0}
+.mt-day h3{margin:0 0 10px;color:#5b3a1a}
+.mt-item{display:flex;gap:10px;align-items:center;background:#fbf3da;border-radius:12px;padding:10px;margin:8px 0}
+.mt-num{background:#b8860b;color:#fff;border-radius:50%;width:28px;height:28px;display:flex;align-items:center;justify-content:center;font-weight:700;flex:none}
+.mt-item .grow{flex:1}
+.mt-item select{padding:6px;border:1px solid #d9c48f;border-radius:8px;font:inherit}
+.mt-item input[type=checkbox]{width:22px;height:22px;accent-color:#5b3a1a}
+.mt-note{color:#6b543a;font-size:14px}
+@media(max-width:520px){.mt-grid{grid-template-columns:1fr}}
