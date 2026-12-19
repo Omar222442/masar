@@ -4,6 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>أرسل ملاحظتك — مسار</title>
+<meta name="theme-color" content="#f7f1e1">
+<meta property="og:type" content="website">
+<meta property="og:title" content="أرسل ملاحظتك — مسار">
+<meta property="og:description" content="أرسل ملاحظاتك واقتراحاتك لتطوير تطبيق مسار لجداول حفظ ومراجعة القرآن الكريم.">
+<meta property="og:url" content="https://masar-3tt.pages.dev/feedback.html">
+<meta property="og:image" content="https://masar-3tt.pages.dev/icon-512.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="أرسل ملاحظتك — مسار">
+<meta name="twitter:description" content="أرسل ملاحظاتك واقتراحاتك لتطوير تطبيق مسار لجداول حفظ ومراجعة القرآن الكريم.">
+<meta name="twitter:image" content="https://masar-3tt.pages.dev/icon-512.png">
 <meta name="description" content="أرسل ملاحظاتك واقتراحاتك لتطوير تطبيق مسار لجداول حفظ ومراجعة القرآن الكريم.">
 <style>
 body{font-family:'Noto Sans Arabic',system-ui,sans-serif;background:#f7f1e1;color:#3a2a18;margin:0;padding:24px 16px 48px;
@@ -62,6 +72,7 @@ document.getElementById('fb').addEventListener('submit', async (e) => {
         name: document.getElementById('name').value || 'بدون اسم',
         type: document.getElementById('type').value,
         message: document.getElementById('message').value,
+        _honey: document.querySelector('input[name="_honey"]').value,
         _subject: 'ملاحظة جديدة على تطبيق مسار',
         _template: 'table'
       })

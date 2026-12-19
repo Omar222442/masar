@@ -264,7 +264,11 @@
     if (/failed to fetch|network|load failed/i.test(m)) return isOnline()
       ? "تعذّر الوصول إلى خادم الحسابات، تأكد من اتصالك بالإنترنت وحاول مرة أخرى. بياناتك محفوظة على جهازك."
       : "لا يوجد اتصال بالإنترنت حاليًا، بياناتك محفوظة على جهازك وستتزامن عند عودة الاتصال.";
-    return "حدث خطأ: " + m;
+    if (/invalid.*email|email.*invalid|unable to validate/i.test(m)) return "الإيميل غير صحيح، تأكد منه وحاول مرة أخرى.";
+    if (/weak|pwned|compromised/i.test(m)) return "كلمة السر ضعيفة، اختر كلمة سر أقوى.";
+    if (/signups? (are )?disabled|not allowed/i.test(m)) return "إنشاء الحسابات غير متاح حاليًا، تابع كضيف وبياناتك محفوظة على جهازك.";
+    if (/database|server error|internal|unexpected|500|502|503/i.test(m)) return "حدث خطأ في خادم الحسابات، حاول مرة أخرى بعد قليل. بياناتك محفوظة على جهازك.";
+    return "حدث خطأ غير متوقع، حاول مرة أخرى بعد قليل. بياناتك محفوظة على جهازك.";
   }
   function render() {
     if (!box) return;
@@ -277,11 +281,12 @@
     }
     if (s) {
       box.innerHTML =
-        '<p class="acct-note">مسجل الدخول بـ <b dir="ltr">' + (s.email || "") + '</b><br>' +
+        '<p class="acct-note">مسجل الدخول بـ <b dir="ltr" id="acctEmailVal"></b><br>' +
         'جداولك وعلامات الصح والتقييم وإعداداتك تُزامَن تلقائيًا.</p>' +
         '<div class="acct-row"><button type="button" class="btn btn-primary" id="acctSync">مزامنة الآن</button>' +
         '<button type="button" class="btn btn-outline" id="acctOut">تسجيل الخروج</button></div>' +
         '<div class="acct-note" id="acctSyncNote"></div><div id="acctMsg"></div>';
+      el("acctEmailVal").textContent = s.email || "";
       el("acctSync").onclick = function () {
         setMsg("");
         syncNow().then(function () { setMsg("تمت المزامنة، أعد فتح المشروع لرؤية أحدث نسخة.", true); },
@@ -340,7 +345,7 @@
   }
   function redirectTarget() {
     if (/^https?:$/.test(location.protocol)) return location.origin + location.pathname;
-    return "https://masar-tan-nine.vercel.app/";
+    return "https://masar-3tt.pages.dev/";
   }
   function requestReset(email) {
     return api("/auth/v1/recover?redirect_to=" + encodeURIComponent(redirectTarget()),

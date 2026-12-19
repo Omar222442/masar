@@ -1,6 +1,17 @@
 <!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>تحميل تطبيق مسار</title><style>
+<title>تحميل تطبيق مسار</title>
+<meta name="description" content="حمّل تطبيق مسار لأندرويد: جداول حفظ ومراجعة للقرآن الكريم مع مصحف يعمل بدون إنترنت.">
+<meta name="theme-color" content="#f7f1e1">
+<meta property="og:type" content="website">
+<meta property="og:title" content="تحميل تطبيق مسار">
+<meta property="og:description" content="حمّل تطبيق مسار لأندرويد: جداول حفظ ومراجعة للقرآن الكريم مع مصحف يعمل بدون إنترنت. التطبيق كاملًا صدقة عن جميع المسلمين.">
+<meta property="og:url" content="https://masar-3tt.pages.dev/download.html">
+<meta property="og:image" content="https://masar-3tt.pages.dev/icon-512.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="تحميل تطبيق مسار">
+<meta name="twitter:description" content="حمّل تطبيق مسار لأندرويد: جداول حفظ ومراجعة للقرآن الكريم مع مصحف يعمل بدون إنترنت. التطبيق كاملًا صدقة عن جميع المسلمين.">
+<meta name="twitter:image" content="https://masar-3tt.pages.dev/icon-512.png"><style>
 body{font-family:'Noto Sans Arabic',Tahoma,sans-serif;background-color:#f7f1e1;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='72' viewBox='0 0 72 72'%3E%3Cg fill='none' stroke='%23c9a227' stroke-opacity='0.16'%3E%3Cpath d='M36 6 66 36 36 66 6 36Z'/%3E%3Cpath d='M36 18 54 36 36 54 18 36Z'/%3E%3Ccircle cx='36' cy='36' r='4'/%3E%3Cpath d='M0 0h12M60 0h12M0 72h12M60 72h12'/%3E%3C/g%3E%3C/svg%3E");
 color:#3a2a18;text-align:center;padding:44px 20px;margin:0}
 .card{max-width:460px;margin:auto;background:#fffdf7;border:1px solid #e3d3ac;border-radius:24px;
@@ -16,7 +27,7 @@ button:disabled{opacity:.6}
 #fill{height:100%;width:0;background:#c9a227;transition:width .2s}
 .orn{color:#c9a227;letter-spacing:8px;margin:10px 0}
 </style></head><body><div class="card">
-<img src="https://masar-tan-nine.vercel.app/icon-512.png" alt="أيقونة تطبيق مسار">
+<img src="https://masar-3tt.pages.dev/icon-512.png" alt="أيقونة تطبيق مسار">
 <h1>مسار</h1><p class="sub">جداول حفظ ومراجعة القرآن الكريم</p>
 <div class="orn">✦ ✦ ✦</div>
 <span class="ver">الإصدار 1.0</span>
@@ -26,13 +37,13 @@ button:disabled{opacity:.6}
 <p style="font-size:.9rem;line-height:2"><a href="./">الموقع</a> • <a href="https://www.facebook.com/share/1FgjKMwbrE/">فيسبوك</a> • <a href="https://chat.whatsapp.com/K4B4abYoSu4Lf99cL1rZMl">مجتمع واتساب</a> • <a href="./feedback.html">أرسل ملاحظاتك</a> • <a href="./privacy.html">سياسة الخصوصية</a></p>
 </div>
 <script>
-const N=478,SIZE=42953792,SHA='786b4eb4d25c82e57aebd6e47186773e088b477fd47b9d39be85ffe0469a94eb';
+const N=478,SIZE=42953792,SHA='07f13ee822c8ff19efdc1955dee0285a7fcb0c87df7d4a2e6eb8892074e33c5a';
 const b=document.getElementById('b'),s=document.getElementById('s'),f=document.getElementById('fill');
 async function fetchPart(i){
   let last;
   for(let attempt=1;attempt<=3;attempt++){
     try{
-      const r=await fetch('apk-b64/part-'+String(i).padStart(3,'0')+'.b64?v=43');
+      const r=await fetch('apk-b64/part-'+String(i).padStart(3,'0')+'.b64?v=44');
       if(!r.ok) throw new Error('HTTP '+r.status);
       const t=await r.text(); const bin=atob(t.trim()); const buf=new Uint8Array(bin.length); for(let j=0;j<bin.length;j++)buf[j]=bin.charCodeAt(j); return buf.buffer;
     }catch(e){ last=e; if(attempt<3) await new Promise(res=>setTimeout(res,600*attempt)); }
