@@ -63,9 +63,11 @@ function renderPlan(){
    var k=d.day+'-'+it.ti;
    var r=state.ratings[k]||'';
    var ropts=['','ممتاز','جيد جدًا','جيد','يُعاد'].map(function(x){return '<option value="'+x+'"'+(x===r?' selected':'')+'>'+(x||'التقييم')+'</option>';}).join('');
-   return '<div class="mt-item"><span class="mt-num">'+(idx+1)+'</span><span class="grow"><b>'+esc(it.type)+':</b> '+esc(it.range)+' ('+it.faces+' وجه، '+it.pages+')</span>'+
-   '<input type="checkbox" data-mark="'+k+'"'+(state.marks[k]?' checked':'')+' aria-label="صح">'+
-   '<select data-rating="'+k+'">'+ropts+'</select></div>';
+   return '<div class="mt-item"><div class="mt-item-main"><span class="mt-num">'+(idx+1)+'</span>'+
+   '<div class="mt-item-text"><b>'+esc(it.type)+':</b> '+esc(it.range)+
+   '<span class="mt-meta">'+it.faces+' وجه، '+it.pages+'</span></div></div>'+
+   '<div class="mt-controls"><label class="mt-check"><input type="checkbox" data-mark="'+k+'"'+(state.marks[k]?' checked':'')+'> صح</label>'+
+   '<select data-rating="'+k+'" aria-label="التقييم">'+ropts+'</select></div></div>';
   }).join('')+'</div>';
  }).join('');
 }
