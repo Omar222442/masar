@@ -909,16 +909,25 @@ if(window.A)window.print=function(){A.print()};
       updateMushafLastBanner();
     }
 
+    function normAr(s) {
+      return String(s || "")
+        .replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d))
+        .replace(/[۰-۹]/g, d => "۰۱۲۳۴۵۶۷۸۹".indexOf(d))
+        .replace(/[ً-ٰٟـ]/g, "")
+        .replace(/[إأآٱ]/g, "ا").replace(/ؤ/g, "و").replace(/ئ/g, "ي")
+        .replace(/ة/g, "ه").replace(/ى/g, "ي")
+        .trim();
+    }
     function renderSurahList(query) {
       const wrap = document.getElementById("surahListWrap");
       if (!wrap) return;
-      const q = (query || "").trim();
+      const q = normAr(query);
       const numMatch = /^\d+$/.test(q) ? parseInt(q, 10) : null;
       const items = MUSHAF_SURAHS_META.map((m, idx) => ({ num: idx + 1, name: m[0], startP: m[1], endP: m[2], count: m[3] }))
         .filter(s => {
           if (!q) return true;
           if (numMatch !== null) return (numMatch >= s.startP && numMatch <= s.endP) || s.num === numMatch;
-          return s.name.includes(q);
+          return normAr(s.name).includes(q);
         });
       wrap.innerHTML = items.length ? items.map(s => `
         <div class="surah-row" data-page="${s.startP}">
@@ -938,11 +947,15 @@ if(window.A)window.print=function(){A.print()};
       });
     }
 
+    let mushafJumpTimer = null;
     document.getElementById("mushafSearch").addEventListener("input", e => {
       const val = e.target.value.trim();
-      if (/^\d+$/.test(val)) {
-        const pn = parseInt(val, 10);
-        if (pn >= 1 && pn <= 604) showMushafPage(pn);
+      const q = normAr(val);
+      clearTimeout(mushafJumpTimer);
+      if (/^\d+$/.test(q)) {
+        const pn = parseInt(q, 10);
+        // Delay the numeric jump so typing 58 then 585 does not flash pages.
+        if (pn >= 1 && pn <= 604) mushafJumpTimer = setTimeout(() => showMushafPage(pn), 650);
       }
       renderSurahList(val);
     });
@@ -964,28 +977,79 @@ if(window.A)window.print=function(){A.print()};
     });
 
     const fontDone={};
-    function qFont(f){ if(fontDone[f])return; fontDone[f]=1;
+    async function isWoff2(blob){ try{ const b=new Uint8Array(await blob.slice(0,4).arrayBuffer());
+      return b.length===4&&b[0]===0x77&&b[1]===0x4f&&b[2]===0x46&&b[3]===0x32; }catch(e){ return false; } }
+    function qFont(f){ if(fontDone[f])return fontDone[f];
       const url="db/fonts/"+f+(f.includes("QBSML")?"":"_W")+".woff2";
-      const add=u=>{const s=document.createElement("style");s.textContent="@font-face{font-family:"+f+";src:url("+u+") format('woff2');font-display:swap}";document.head.appendChild(s);};
-      (async()=>{ try{
-        if(window.caches){ const c=await caches.open("masar-mushaf-v1"); const hit=await c.match(url); if(hit){ add(URL.createObjectURL(await hit.blob())); return; } }
-        let blob=null; const r=await fetch(url);
-        if(r.ok) blob=await r.blob();
-        else { const parts=[]; for(let i=0;;i++){ const pr=await fetch(url+".part"+i); if(!pr.ok) break; parts.push(await pr.arrayBuffer()); }
-          if(!parts.length) throw new Error("font parts missing"); blob=new Blob(parts,{type:"font/woff2"}); }
-        if(window.caches){ try{ const c=await caches.open("masar-mushaf-v1"); await c.put(url,new Response(blob.slice(0),{headers:{"Content-Type":"font/woff2"}})); }catch(e){} }
-        add(URL.createObjectURL(blob));
-      }catch(e){ fontDone[f]=0; } })(); }
+      fontDone[f]=(async()=>{
+        let blob=null;
+        if(window.caches){ try{ const c=await caches.open("masar-mushaf-v1"); const hit=await c.match(url);
+          if(hit){ const b=await hit.blob(); if(await isWoff2(b)) blob=b; else await c.delete(url); } }catch(e){} }
+        if(!blob){
+          const r=await fetch(url).catch(()=>null);
+          if(r&&r.ok){ const b=await r.blob(); if(await isWoff2(b)) blob=b; }
+          if(!blob){ // split parts, fetched in parallel batches
+            const parts=[];
+            for(let start=0;;start+=8){
+              const batch=await Promise.all(Array.from({length:8},(_,j)=>fetch(url+".part"+(start+j)).catch(()=>null)));
+              let done=false;
+              for(const pr of batch){ if(!pr||!pr.ok){ done=true; break; } parts.push(await pr.arrayBuffer()); }
+              if(done) break;
+            }
+            if(!parts.length) throw new Error("font parts missing");
+            blob=new Blob(parts,{type:"font/woff2"});
+            if(!(await isWoff2(blob))) throw new Error("font signature invalid");
+          }
+          if(window.caches){ try{ const c=await caches.open("masar-mushaf-v1");
+            await c.put(url,new Response(blob.slice(0),{headers:{"Content-Type":"font/woff2"}})); }catch(e){} }
+        }
+        const ff=new FontFace(f,"url("+URL.createObjectURL(blob)+") format('woff2')");
+        document.fonts.add(ff);
+        await ff.load();
+        return ff;
+      })();
+      fontDone[f].catch(()=>{ delete fontDone[f]; });
+      return fontDone[f]; }
     function prefetchMushaf(p){ try{ setTimeout(()=>{ for(let q=Math.max(1,p-12);q<=Math.min(604,p+12);q++){ if(q!==p) fetch("db/pages/"+String(q).padStart(3,"0")+".json").catch(()=>{}); } },800); }catch(e){} }
+    const escAttr=s=>String(s||"").replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;");
     async function drawMushaf(p){
       const v=document.getElementById("mpView"); if(!v)return;
+      v.innerHTML='<div class="mp-loading" role="status">جارٍ تحميل خط الصفحة…</div>';
       try{
         const _r=await fetch("db/pages/"+String(p).padStart(3,"0")+".json"); if(!_r.ok) throw new Error("page "+_r.status); const d=await _r.json(); prefetchMushaf(p);
         if(p!==mushafCurrentPage)return;
-        qFont(d.font); qFont("QCF4_QBSML");
-        v.innerHTML=d.lines.map(l=>'<div class="ml'+(l.words.length<2?' c':'')+'">'+l.words.map(w=>'<span style="font-family:'+w.font+'">'+(w.char||w.text)+'</span>').join("")+"</div>").join("");
-      }catch(e){v.textContent="تعذر تحميل نص الصفحة";}
+        // Never paint PUA glyphs before every font used on this page is loaded
+        // (basmalah/surah headers use QCF4_Hafs_01/QBSML on most pages).
+        const fonts=[...new Set([d.font,"QCF4_QBSML",...d.lines.flatMap(l=>l.words.map(w=>w.font))].filter(Boolean))];
+        await Promise.all(fonts.map(qFont));
+        if(p!==mushafCurrentPage)return;
+        v.innerHTML=d.lines.map(l=>'<div class="ml'+(l.words.length<2?' c':'')+'">'+l.words.map(w=>'<span style="font-family:'+w.font+'" aria-label="'+escAttr(w.text)+'">'+(w.char||w.text)+'</span>').join("")+"</div>").join("");
+        // Preload neighbour page fonts in the background.
+        [p-1,p+1].forEach(q=>{ if(q<1||q>604)return;
+          fetch("db/pages/"+String(q).padStart(3,"0")+".json").then(r=>r.ok?r.json():null)
+            .then(nd=>{ if(nd) [...new Set([nd.font,...nd.lines.flatMap(l=>l.words.map(w=>w.font))].filter(Boolean))]
+              .forEach(f=>qFont(f).catch(()=>{})); }).catch(()=>{}); });
+      }catch(e){ if(p===mushafCurrentPage) v.textContent="تعذر تحميل خط الصفحة، تأكد من الإنترنت ثم افتح الصفحة مرة أخرى."; }
     }
+    // Download the whole Mushaf for offline use on the web (pages + fonts).
+    async function downloadMushafOffline(btn,status){
+      if(location.protocol==="file:"||!window.caches){ status.textContent="المصحف مدمج كاملًا في التطبيق ويعمل دون نت."; return; }
+      btn.disabled=true;
+      const fonts=["QCF4_QBSML",...Array.from({length:47},(_,i)=>"QCF4_Hafs_"+String(i+1).padStart(2,"0"))];
+      const total=604+fonts.length; let done=0;
+      const tick=()=>{ done++; status.textContent="جارٍ تنزيل المصحف كاملًا… "+Math.round(done/total*100)+"٪"; };
+      try{
+        const jobs=[];
+        for(let p=1;p<=604;p++) jobs.push(async()=>{ const r=await fetch("db/pages/"+String(p).padStart(3,"0")+".json"); if(!r.ok) throw new Error("page "+p); await r.blob(); tick(); });
+        fonts.forEach(f=>jobs.push(async()=>{ await qFont(f); tick(); }));
+        let next=0;
+        await Promise.all(Array.from({length:6},async()=>{ while(next<jobs.length){ await jobs[next++](); } }));
+        status.textContent="تم تنزيل المصحف كاملًا ✓ يعمل الآن دون نت.";
+      }catch(e){ status.textContent="تعذّر إكمال التنزيل، تأكد من الإنترنت ودوس الزر مرة أخرى ليكمل من حيث وقف."; }
+      btn.disabled=false;
+    }
+    (function(){ const b=document.getElementById("btnMushafOffline"),s=document.getElementById("mushafOfflineStatus");
+      if(b&&s) b.addEventListener("click",()=>downloadMushafOffline(b,s)); })();
     const navStack=["home"]; const _go=go;
     function setBack(){ document.body.classList.toggle("can-back",navStack.length>1); }
     go=function(sc){ const i=navStack.indexOf(sc); if(i>=0)navStack.length=i+1; else navStack.push(sc); _go(sc); setBack(); };

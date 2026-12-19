@@ -945,8 +945,9 @@
     .mushaf-range-big{text-align:center;font-family:'Noto Naskh Arabic',serif;font-size:1.05rem;font-weight:700;color:var(--ink);background:#fbf4df;border-radius:12px;padding:10px;margin-bottom:10px}
     .mushaf-splits-box{display:grid;grid-template-columns:1fr 1fr;gap:7px;font-size:.78rem;color:#43536a;margin-bottom:10px}
     .mushaf-split-chip{background:#fff;border:1px solid #e3e8ef;border-radius:9px;padding:7px;text-align:center}
-    .ml{font-size:1.55rem;line-height:2.05;text-align:justify;text-align-last:justify;color:#17233b;padding:0 4px}
+    .ml{line-height:2.05;text-align:justify;text-align-last:justify;color:#17233b;padding:0 4px}
     .ml.c{text-align:center;text-align-last:center}
+    .mp-loading{text-align:center;color:#7a6a52;padding:28px 10px;font-size:.95rem}
     /* Settings */
     .settings-group{background:#fff;border:1px solid #e3e8ef;border-radius:18px;padding:18px;margin-bottom:18px;box-shadow:0 2px 8px rgba(23,35,59,.03)}
     .settings-group-title{font-size:1.08rem;font-weight:700;color:var(--ink);margin-bottom:8px}

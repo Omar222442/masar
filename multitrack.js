@@ -3,12 +3,29 @@
 var KEY='masar_multitrack_v1';
 var TYPES=['حفظ','مراجعة','ورد إضافي'];
 function def(){return {tracks:[
- {type:'حفظ',surah:2,ayah:1,ajza:2,days:3},
- {type:'مراجعة',surah:4,ayah:1,ajza:1,days:4},
- {type:'ورد إضافي',surah:88,ayah:1,ajza:0.5,days:4}],
+ {id:'t-hifz',type:'حفظ',surah:2,ayah:1,ajza:2,days:3},
+ {id:'t-review',type:'مراجعة',surah:4,ayah:1,ajza:1,days:4},
+ {id:'t-wird',type:'ورد إضافي',surah:88,ayah:1,ajza:0.5,days:4}],
  marks:{},ratings:{}};}
 var state=def();
 try{var s=JSON.parse(localStorage.getItem(KEY)||'null');if(s&&s.tracks)state=s;}catch(e){}
+// Stable per-track ids: marks/ratings keyed by track id, not priority index,
+// so reordering tracks keeps each track's checks/ratings. Migrate old keys.
+(function(){
+ var changed=false;
+ state.tracks.forEach(function(t,i){ if(!t.id){ t.id='t'+Date.now().toString(36)+'-'+i+'-'+Math.random().toString(36).slice(2,7); changed=true; } });
+ ['marks','ratings'].forEach(function(field){
+  var src=state[field]||{},out={};
+  Object.keys(src).forEach(function(k){
+   var m=k.match(/^(\d+)-(\d+)$/);
+   if(m&&state.tracks[+m[2]]) out[m[1]+'-'+state.tracks[+m[2]].id]=src[k];
+   else out[k]=src[k];
+  });
+  if(JSON.stringify(out)!==JSON.stringify(src)) changed=true;
+  state[field]=out;
+ });
+ if(changed) save();
+})();
 function save(){try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){}}
 function surahName(n){var m=(typeof MUSHAF_SURAHS_META!=='undefined')?MUSHAF_SURAHS_META[n-1]:null;return m?m[0]:('سورة '+n);}
 function startPage(surah,ayah){
@@ -34,7 +51,7 @@ function plan(){
    var faces=Math.round((+t.ajza||0)*20);
    var from=Math.round(faces*(d-1)/t.days),to=Math.round(faces*d/t.days);
    var sp=startPage(+t.surah,+t.ayah||1);
-   items.push({ti:ti,type:t.type,faces:to-from,
+   items.push({ti:ti,id:t.id,type:t.type,faces:to-from,
      range:(from===0?(surahName(+t.surah)+' '+(+t.ayah||1)):pageLabel(sp+from,false))+' ← '+pageLabel(sp+to-1,true),
      pages:'ص '+(sp+from)+'–'+(sp+to-1)});
   });
@@ -60,7 +77,7 @@ function renderPlan(){
  var days=plan();
  return days.map(function(d){
   return '<div class="mt-day"><h3>اليوم '+d.day+'</h3>'+d.items.map(function(it,idx){
-   var k=d.day+'-'+it.ti;
+   var k=d.day+'-'+it.id;
    var r=state.ratings[k]||'';
    var ropts=['','ممتاز','جيد جدًا','جيد','يُعاد'].map(function(x){return '<option value="'+x+'"'+(x===r?' selected':'')+'>'+(x||'التقييم')+'</option>';}).join('');
    return '<div class="mt-item"><div class="mt-item-main"><span class="mt-num">'+(idx+1)+'</span>'+

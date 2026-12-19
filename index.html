@@ -88,6 +88,7 @@
   <div class="settings-group">
     <div class="settings-group-title">إعدادات المصحف</div>
     <div class="set-row"><span class="set-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6c-2-1.5-4.5-2-8-2v14c3.5 0 6 .5 8 2 2-1.5 4.5-2 8-2V4c-3.5 0-6 .5-8 2z"/><path d="M12 6v14"/></svg></span><div class="set-label">نسخة المصحف</div><span class="set-value">مصحف المدينة ١٤٤١ هـ <span dir="ltr">‹</span></span></div>
+    <div class="set-row"><span class="set-ic">⬇️</span><div class="set-label">المصحف دون نت<span class="set-sub" id="mushafOfflineStatus" style="display:block;font-size:.78rem;color:#7a6a52">على الويب يُحفظ ما تفتحه، أو نزّل المصحف كاملًا مرة واحدة</span></div><button type="button" class="btn btn-outline" id="btnMushafOffline" style="padding:8px 14px">تنزيل المصحف كاملًا دون نت</button></div>
     <div class="set-row"><span class="set-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m3 3 18 18"/><path d="M8.5 16.5a5 5 0 0 1 7 0M5 13a10 10 0 0 1 3.2-2.3M12 20h.01M19 13a10 10 0 0 0-6.7-2.9"/></svg></span><div class="set-label">العمل بدون إنترنت</div><label class="switch"><input type="checkbox" id="setOffline" checked><i></i></label></div>
   </div>
   <div class="settings-group">
@@ -95,7 +96,7 @@
     <div class="set-row"><span class="set-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M13.7 20a2 2 0 0 1-3.4 0"/></svg></span><div class="set-label">الإشعارات</div><span class="soon-badge">قريبًا</span><input type="checkbox" id="setNotify" disabled style="display:none"></div>
     <div class="set-row"><span class="set-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 21h16"/></svg></span><div class="set-label">رقم الإصدار (التحديث)</div><span class="set-value"><b>1.0</b></span></div>
     <div class="set-row" id="aboutRow" style="cursor:pointer"><span class="set-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg></span><div class="set-label">عن تطبيق مسار</div><span class="set-value">إصدار 1.0 <span dir="ltr">‹</span></span></div>
-    <div class="about-box on" id="aboutBox"><b>مسار — جداول الحفظ والمراجعة والمصحف</b><br>أنا مطوّر خيري، وهذا التطبيق كاملًا صدقةٌ عن جميع المسلمين، نسأل الله أن يتقبّله وينفع به، وأن يجعله في ميزان حسنات كل من ساهم فيه أو نشره أو دعا لنا بظهر الغيب.<br>مصحف المدينة ١٤٤١ هـ مدمج للعمل بدون إنترنت (٦٠٤ صفحات)، وجداول شهرية جاهزة للطباعة.<br><b>رقم الإصدار: 1.0</b></div>
+    <div class="about-box on" id="aboutBox"><b>مسار — جداول الحفظ والمراجعة والمصحف</b><br>أنا مطوّر خيري، وهذا التطبيق كاملًا صدقةٌ عن جميع المسلمين، نسأل الله أن يتقبّله وينفع به، وأن يجعله في ميزان حسنات كل من ساهم فيه أو نشره أو دعا لنا بظهر الغيب.<br>مصحف المدينة ١٤٤١ هـ (٦٠٤ صفحات): مدمج كاملًا في تطبيق أندرويد للعمل دون نت، وعلى الويب يُحفظ تلقائيًا ما تفتحه ويمكن تنزيله كاملًا من الإعدادات. وجداول شهرية جاهزة للطباعة.<br><b>رقم الإصدار: 1.0</b></div>
   </div>
   <div class="settings-group">
     <div class="settings-group-title">لون ورقة الجدول والتطبيق</div>
@@ -357,16 +358,22 @@
       setTimeout(()=>card.scrollIntoView({behavior:'smooth',block:'start'}),60);
     }
   };
+  const normAr=s=>String(s||'')
+    .replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d))
+    .replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d))
+    .replace(/[ً-ٰٟـ]/g,'')
+    .replace(/[إأآٱ]/g,'ا').replace(/ؤ/g,'و').replace(/ئ/g,'ي')
+    .replace(/ة/g,'ه').replace(/ى/g,'ي').trim();
   renderSurahList=function(query){
-    const wrap=el('surahListWrap'); const q=(query||'').trim();
+    const wrap=el('surahListWrap'); const q=normAr(query);
     const num=/^\d+$/.test(q)?parseInt(q,10):null;
     if(mushafMode==='juz'){
       const JUZ=[1,22,42,62,82,102,121,142,162,182,201,222,242,262,282,302,322,342,362,382,402,422,442,462,482,502,522,542,562,582];
-      const items=JUZ.map((p,i)=>({n:i+1,p})).filter(x=>!q||String(x.n)===q||String(x.p)===q||MUSHAF_SURAHS_META[MUSHAF_1441_PAGES[x.p][0]-1][0].includes(q));
+      const items=JUZ.map((p,i)=>({n:i+1,p})).filter(x=>!q||String(x.n)===q||String(x.p)===q||normAr(MUSHAF_SURAHS_META[MUSHAF_1441_PAGES[x.p][0]-1][0]).includes(q));
       wrap.innerHTML=items.length?items.map(x=>'<div class="surah-row" data-page="'+x.p+'"><div class="surah-orn"><span>'+toArabicDigits(x.n)+'</span></div><div class="surah-main"><div class="surah-name">الجزء '+toArabicDigits(x.n)+'</div><div class="surah-meta">يبدأ بسورة '+MUSHAF_SURAHS_META[MUSHAF_1441_PAGES[x.p][0]-1][0]+'</div></div><div class="surah-page">ص '+toArabicDigits(x.p)+'</div></div>').join(''):'<div class="empty-m">لا توجد نتائج مطابقة</div>';
     }else{
       const items=MUSHAF_SURAHS_META.map((m,idx)=>({num:idx+1,name:m[0],startP:m[1],endP:m[2],count:m[3]}))
-        .filter(s=>!q?true:(num!==null?((num>=s.startP&&num<=s.endP)||s.num===num):s.name.includes(q)));
+        .filter(s=>!q?true:(num!==null?((num>=s.startP&&num<=s.endP)||s.num===num):normAr(s.name).includes(q)));
       wrap.innerHTML=items.length?items.map(s=>'<div class="surah-row" data-page="'+s.startP+'"><div class="surah-orn"><span>'+toArabicDigits(s.num)+'</span></div><div class="surah-main"><div class="surah-name">'+s.name+'</div><div class="surah-meta">'+(MADANI.has(s.num)?'مدنية':'مكية')+' • '+toArabicDigits(s.count)+(s.count<=10?' آيات':' آية')+'</div></div><div class="surah-page">ص '+toArabicDigits(s.startP)+'</div></div>').join(''):'<div class="empty-m">لا توجد نتائج مطابقة</div>';
     }
     wrap.querySelectorAll('.surah-row').forEach(r=>r.addEventListener('click',()=>showMushafPage(parseInt(r.dataset.page,10))));
@@ -380,7 +387,7 @@
     let st=el('printSizeStyle'); if(!st){st=document.createElement('style');st.id='printSizeStyle';document.head.appendChild(st);}
     const h=ui.printSize==='A5'?'200mm':ui.printSize==='Letter'?'268mm':'286mm';
     st.textContent='@page{size:'+(ui.printSize||'A4')+' portrait;margin:3.5mm 4mm}@media print{.sheet-frame{height:'+h+'!important}}';
-    const note=el('previewNote'); if(note) note.textContent='مصحف المدينة 1441 هـ مدمج أوفلاين (604 صفحة) • جاهز للطباعة '+(ui.printSize||'A4')+' بمقياس 100%';
+    const note=el('previewNote'); if(note) note.textContent='مصحف المدينة 1441 هـ (604 صفحة) • جاهز للطباعة '+(ui.printSize||'A4')+' بمقياس 100%';
     updateHeader(currentScreen);
   }
   el('setOffline').addEventListener('change',e=>{ui.offline=e.target.checked;saveUI();showToast(ui.offline?'العمل بدون إنترنت مفعّل: المصحف والمشاريع محفوظة على الجهاز':'تنبيه: التطبيق يعمل أصلًا بدون إنترنت، وبياناتك محلية على الجهاز');});
@@ -664,7 +671,9 @@
         logger:m=>{ if(onProgress) onProgress(m); }
       });
     })();
-    try{ return await ocrReady; }catch(e){ ocrReady=null; throw e; }
+    try{
+      return await Promise.race([ocrReady,new Promise((_,rej)=>setTimeout(()=>rej(new Error('ocr-timeout')),90000))]);
+    }catch(e){ ocrReady=null; throw e; }
   }
   async function preprocess(file,mode){
     try{
@@ -825,7 +834,9 @@
       qIndex=0; setStatus('',null); showConfirm();
     }catch(e){
       console.error(e);
-      setStatus('تعذّرت قراءة الصورة ('+(e&&e.message?e.message:e)+'). يمكنك المحاولة بصورة أوضح أو الإدخال اليدوي.',null);
+      setStatus((e&&e.message==='ocr-timeout')
+        ? 'تأخر تحميل بيانات اللغة العربية لقارئ الصور. تأكد من الإنترنت وحاول مرة أخرى، أو أكمل يدويًا دون أن تفقد شيئًا.'
+        : 'تعذّر تجهيز قارئ الصور أو قراءة الصورة. تأكد من الإنترنت وجرّب لقطة أوضح، أو أكمل يدويًا دون أن تفقد شيئًا.',null);
     }
   }
   document.querySelectorAll('[data-auto-close]').forEach(b=>b.addEventListener('click',()=>{

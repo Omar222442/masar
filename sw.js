@@ -1,4 +1,4 @@
-const CACHE = 'masar-web-v1.0-r18-mushaf-fonts';
+const CACHE = 'masar-web-v1.0-r19-mushaf-fonts';
 const KEEP = [CACHE, 'masar-mushaf-v1', 'masar-ocr-v1'];
 const CORE = ['./', './index.html', './fonts.css', './manifest.webmanifest', './app.css', './data.js', './app.js', './account-config.js', './account.js', './multitrack.css', './multitrack.js', './feedback.html', './privacy.html', './download.html', './img/html2canvas.part0', './img/html2canvas.part1', './img/html2canvas.part2', './ocr/tesseract.min.js'];
 self.addEventListener('install', e => {
@@ -10,10 +10,25 @@ self.addEventListener('activate', e => {
 async function assemble(cacheName, request, contentType) {
   const cache = await caches.open(cacheName);
   const hit = await cache.match(request);
-  if (hit) return hit;
+  if (hit) {
+    if (contentType === 'font/woff2') {
+      const b = new Uint8Array(await hit.clone().arrayBuffer());
+      if (!(b[0]===0x77&&b[1]===0x4f&&b[2]===0x46&&b[3]===0x32)) await cache.delete(request);
+      else return hit;
+    } else return hit;
+  }
   try {
     const whole = await fetch(request);
-    if (whole.ok) { const res = new Response(await whole.blob(), { headers: { 'Content-Type': contentType } }); cache.put(request, res.clone()); return res; }
+    if (whole.ok) {
+      const blob = await whole.blob();
+      const sig = new Uint8Array(await blob.slice(0,4).arrayBuffer());
+      const isWoff2 = sig[0]===0x77&&sig[1]===0x4f&&sig[2]===0x46&&sig[3]===0x32;
+      if (contentType !== 'font/woff2' || isWoff2) {
+        const res = new Response(blob, { headers: { 'Content-Type': contentType } });
+        cache.put(request, res.clone()); return res;
+      }
+      // HTML/error page masquerading as a font: fall through to parts, never cache it.
+    }
   } catch (e) {}
   const parts = [];
   for (let i = 0; ; i++) {
@@ -22,6 +37,11 @@ async function assemble(cacheName, request, contentType) {
     parts.push(await r.arrayBuffer());
   }
   if (!parts.length) return new Response('not found', { status: 404 });
+  if (contentType === 'font/woff2') {
+    const sig = new Uint8Array(parts[0].slice(0,4));
+    if (!(sig[0]===0x77&&sig[1]===0x4f&&sig[2]===0x46&&sig[3]===0x32))
+      return new Response('invalid font', { status: 502 });
+  }
   const res = new Response(new Blob(parts, { type: contentType }), { headers: { 'Content-Type': contentType } });
   cache.put(request, res.clone());
   return res;
