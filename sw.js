@@ -1,4 +1,4 @@
-const CACHE = 'masar-web-v1.0-r20-instructions';
+const CACHE = 'masar-web-v1.0-r21-instructions-icon';
 const KEEP = [CACHE, 'masar-mushaf-v1', 'masar-ocr-v1'];
 const CORE = ['./', './index.html', './fonts.css', './manifest.webmanifest', './app.css', './data.js', './app.js', './account-config.js', './account.js', './multitrack.css', './multitrack.js', './instructions.js', './feedback.html', './privacy.html', './download.html', './img/html2canvas.part0', './img/html2canvas.part1', './img/html2canvas.part2', './ocr/tesseract.min.js'];
 self.addEventListener('install', e => {
