@@ -344,6 +344,7 @@
       };
     }
   }
+
   function redirectTarget() {
     if (/^https?:$/.test(location.protocol)) return location.origin + location.pathname;
     return "https://masar-3tt.pages.dev/";

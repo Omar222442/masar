@@ -1,6 +1,6 @@
-const CACHE = 'masar-web-v1.0-r21-instructions-icon';
+const CACHE = 'masar-web-v1.0-r32-update-notify';
 const KEEP = [CACHE, 'masar-mushaf-v1', 'masar-ocr-v1'];
-const CORE = ['./', './index.html', './fonts.css', './manifest.webmanifest', './app.css', './data.js', './app.js', './account-config.js', './account.js', './multitrack.css', './multitrack.js', './instructions.js', './feedback.html', './privacy.html', './download.html', './img/html2canvas.part0', './img/html2canvas.part1', './img/html2canvas.part2', './ocr/tesseract.min.js'];
+const CORE = ['./', './index.html', './fonts.css', './icon-192.png', './icon-512.png', './favicon-64.png', './manifest.webmanifest', './app.css', './data.js', './app.js', './account-config.js', './account.js', './notifications.js', './update.js', './version.json', './feedback.html', './privacy.html', './download.html', './img/html2canvas.part0', './img/html2canvas.part1', './img/html2canvas.part2', './ocr/tesseract.min.js'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).then(() => self.skipWaiting()));
 });
@@ -32,7 +32,7 @@ async function assemble(cacheName, request, contentType) {
   } catch (e) {}
   const parts = [];
   for (let i = 0; ; i++) {
-    const r = await fetch('https://masar-3tt.pages.dev' + new URL(request.url).pathname.replace(/^\/masar/,'') + '.part' + i);
+    const r = await fetch(request.url + '.part' + i);
     if (!r.ok) break;
     parts.push(await r.arrayBuffer());
   }
@@ -60,7 +60,7 @@ self.addEventListener('fetch', e => {
     return;
   }
   const fresh = e.request.mode === 'navigate' ||
-    /\/(index\.html|data\.js|app\.js|app\.css|fonts\.css|account-config\.js|account\.js|layouts\.js|layouts\.css|multitrack\.js|multitrack\.css|instructions\.js|feedback\.html|privacy\.html|download\.html|manifest\.webmanifest)?$/.test(url.pathname);
+    /\/(index\.html|data\.js|app\.js|app\.css|fonts\.css|account-config\.js|account\.js|multitrack\.js|multitrack\.css|instructions\.js|notifications\.js|update\.js|version\.json|feedback\.html|privacy\.html|download\.html|manifest\.webmanifest)?$/.test(url.pathname);
   if (fresh) {
     // network-first so published updates reach returning visitors immediately;
     // only navigation requests may fall back to the app shell.
@@ -82,4 +82,13 @@ self.addEventListener('fetch', e => {
       return res;
     }).catch(() => new Response('offline', { status: 504 })))
   );
+});
+
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  const url = (e.notification.data && e.notification.data.url) || './';
+  e.waitUntil(clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
+    for (const c of list) { if ('focus' in c) return c.focus(); }
+    return clients.openWindow(url);
+  }));
 });

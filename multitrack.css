@@ -29,3 +29,62 @@
 .mt-item input[type=checkbox]{width:24px;height:24px;accent-color:#5b3a1a;flex:none;margin:0}
 .mt-note{color:#6b543a;font-size:14px}
 @media(max-width:520px){.mt-grid{grid-template-columns:1fr}}
+.mt-toolbar{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}
+.mt-toolbar button{flex:1;padding:13px;border-radius:14px;font:inherit;font-weight:700;cursor:pointer}
+.mt-edit{background:#5b3a1a;color:#fff;border:0}
+.mt-toolbar .mt-ex{background:#e9d8a6;color:#5b3a1a;border:0}
+.mt-track{padding:0;overflow:hidden}
+.mt-track-head{width:100%;display:flex;align-items:center;gap:10px;text-align:right;background:#fff8e7;border:0;padding:14px;font:inherit;cursor:pointer;color:#5b3a1a}
+.mt-track-title{font-weight:800;font-size:17px;white-space:nowrap}
+.mt-track-sub{flex:1;min-width:0;color:#6b543a;font-size:13px;line-height:1.7}
+.mt-arrow{flex:none;width:30px;height:30px;border:1px solid #b8860b;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#fff;color:#5b3a1a;font-size:15px}
+.mt-track-body{padding:14px}
+.mt-summary{font-weight:700;color:#5b3a1a}
+.mt-plan-title{color:#5b3a1a;margin:18px 0 4px}
+@media(max-width:520px){.mt-track-head{flex-wrap:wrap}.mt-track-sub{flex-basis:100%;order:3}}
+
+/* ===== ورقة جدول كلاسيكية للمسارات (زي جدول الحفظ) ===== */
+.mt-sheet-scaler{margin:10px 0}
+.mt-sheet{min-height:0}
+.mt-student{font-size:15pt}
+.mt-metrics{grid-template-rows:none}
+.mt-metric{font-size:9pt;line-height:1.5;text-align:center}
+.mt-metric-sub{font-size:8pt;color:var(--muted)}
+.mt-th-sub{font-size:8pt;font-weight:600;opacity:.9}
+.mt-schedule .mt-col-0{background:var(--new-bg)}
+.mt-schedule .mt-col-1{background:var(--minor-bg,var(--accent-bg))}
+.mt-schedule .mt-col-2{background:var(--major-bg)}
+.mt-cell-text{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.55;font-weight:600}
+.mt-cell-meta{display:block;font-size:8pt;color:var(--muted);font-weight:600}
+.mt-day-num{display:block;font-size:8pt;color:var(--muted);font-weight:600}
+.mt-empty{color:var(--muted)}
+.mt-rating-sel{width:100%;max-width:86px;padding:4px 2px;border:1px solid var(--border);border-radius:7px;font:inherit;font-size:9pt;background:#fffdf7;color:var(--text);text-align:center}
+.mt-rating-print{display:none;font-weight:700}
+@media print{
+  body>*:not(.mt-overlay){display:none !important}
+  .mt-overlay{position:static !important;overflow:visible !important;padding:0 !important;background:#fff !important}
+  .mt-head,.mt-note,.mt-toolbar,.mt-save-status,#mtTracks,.mt-plan-title{display:none !important}
+  .mt-wrap{max-width:none !important}
+  .mt-sheet-scaler{display:block !important;height:auto !important;overflow:visible !important;margin:0 !important}
+  .mt-sheet{transform:none !important;width:100% !important;min-height:286mm !important;box-shadow:none !important;margin:0 !important}
+  .mt-rating-sel{display:none !important}
+  .mt-rating-print{display:inline !important}
+}
+.mt-sheet-scaler{align-items:flex-start}
+
+/* ===== مفاتيح on/off لكل مسار ===== */
+.mt-track-head-row{display:flex;align-items:stretch;background:#fff8e7}
+.mt-track-head-row .mt-track-head{flex:1;min-width:0}
+.mt-switch{display:flex;align-items:center;gap:7px;padding:10px 12px;cursor:pointer;font-size:13px;font-weight:700;color:#7a5a10;flex:none}
+.mt-switch input{display:none}
+.mt-switch i{width:46px;height:26px;flex:0 0 46px;border-radius:99px;background:#b9ac93;position:relative;transition:background .18s}
+.mt-switch i::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fffdf7;box-shadow:0 1px 3px rgba(58,42,24,.35);transition:left .18s}
+.mt-switch input:checked + i{background:#a97c14}
+.mt-switch input:checked + i::after{left:23px}
+.mt-track.mt-off .mt-track-title,.mt-track.mt-off .mt-track-sub{opacity:.55}
+.mt-track.mt-off .mt-track-body{opacity:.55}
+.mt-track.mt-off select:disabled,.mt-track.mt-off button:disabled{cursor:not-allowed}
+@media(max-width:520px){.mt-switch{padding:10px 8px}.mt-switch span{display:none}}
+
+.mt-save-status{color:#5b3a1a;font-weight:700;font-size:14px;min-height:20px;margin:2px 0 8px}
+.mt-savebar button{flex:1 1 30%;padding:10px 4px;font-size:14px;line-height:1.5}

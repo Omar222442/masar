@@ -38,33 +38,6 @@ if(window.A)window.print=function(){A.print()};
     ];
     const WEEKDAYS = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس"];
 
-    // Verified Omar sample data (20 days exact) for instant realistic preview
-    const OMAR_SAMPLE = {
-      newLessons: [
-        "الأحزاب ٣١ - ٣٥", "الأحزاب ٣٦ - ٤٣", "الأحزاب ٤٤ - ٥٠", "الأحزاب ٥١ - ٥٤", "الأحزاب ٥٥ - ٦٢",
-        "الأحزاب ٦٣ - ٧٣", "السجدة ١ - ١١", "السجدة ١٢ - ٢٠", "السجدة ٢١ - ٣٠", "لقمان ١ - ١١",
-        "لقمان ١٢ - ١٩", "لقمان ٢٠ - ٢٨", "لقمان ٢٩ - ٣٤", "الروم ١ - ٥", "الروم ٦ - ١٥",
-        "الروم ١٦ - ٢٤", "الروم ٢٥ - ٣٢", "الروم ٣٣ - ٤١", "الروم ٤٢ - ٥٠", "الروم ٥١ - ٦٠"
-      ],
-      minor: [
-        "الأحزاب ١ - ٣٠", "الأحزاب ٧ - ٣٥", "الأحزاب ١٦ - ٤٣", "الأحزاب ٢٣ - ٥٠", "الأحزاب ٣١ - ٥٤",
-        "الأحزاب ٣٦ - ٦٢", "الأحزاب ٤٤ - ٧٣", "الأحزاب ٥١ - السجدة ١١", "الأحزاب ٥٥ - السجدة ٢٠", "الأحزاب ٦٣ - السجدة ٣٠",
-        "السجدة ١ - لقمان ١١", "السجدة ١٢ - لقمان ١٩", "السجدة ٢١ - لقمان ٢٨", "لقمان ١ - ٣٤", "لقمان ١٢ - الروم ٥",
-        "لقمان ٢٠ - الروم ١٥", "لقمان ٢٩ - الروم ٢٤", "الروم ١ - ٣٢", "الروم ٦ - ٤١", "الروم ١٦ - ٥٠"
-      ],
-      major: [
-        "فاطر ٣١ - يس ٨٣", "الصافات ١ - ص ١٦", "ص ١٧ - الزمر ٣١", "الزمر ٣٢ - غافر ٢٥", "غافر ٢٦ - فصلت ١١",
-        "فصلت ١٢ - الشورى ٢٢", "الشورى ٢٣ - الزخرف ٦٠", "الزخرف ٦١ - الجاثية ٣٢", "الجاثية ٣٣ - محمد ٢٩", "محمد ٣٠ - الحجرات ١٨",
-        "ق ١ - الطور ٤٩", "النجم ١ - الرحمن ٦٩", "الرحمن ٧٠ - الحديد ٢٩", "المجادلة ١ - الممتحنة ٥", "الممتحنة ٦ - التغابن ١٨",
-        "الطلاق ١ - القلم ٤٢", "القلم ٤٣ - الجن ٢٨", "المزمل ١ - المرسلات ٥٠", "ص ١ - الزمر ٢١", "الزمر ٢٢ - غافر ١٦"
-      ],
-      pagesTracker: [
-        { surah: "الأحزاب", pages: [422, 423, 424, 425, 426, 427] },
-        { surah: "السجدة", pages: [415, 416, 417] },
-        { surah: "لقمان", pages: [411, 412, 413, 414] },
-        { surah: "الروم", pages: [404, 405, 406, 407, 408, 409, 410] }
-      ]
-    };
 
     // Cached Quran.com API page lookup map: pageNum -> { firstSurah, firstAyah, lastSurah, lastAyah }
     const pageCache = {};
@@ -125,6 +98,7 @@ if(window.A)window.print=function(){A.print()};
       el.classList.add("show");
       setTimeout(() => el.classList.remove("show"), 2600);
     }
+    window.showToast = showToast;
 
     function setStatus(elId, type, msg) {
       const el = document.getElementById(elId);
@@ -273,6 +247,7 @@ if(window.A)window.print=function(){A.print()};
     }
 
     function renderBlankTemplate() {
+      window.__masarSheetData = {blank:true, rows:[], meta:{}};
       const bTeacher = document.getElementById("inTeacher").value.trim();
       const bHalaqah = document.getElementById("inHalaqah").value.trim();
       const bComplex = document.getElementById("inComplex").value.trim();
@@ -440,18 +415,15 @@ if(window.A)window.print=function(){A.print()};
       let rows = [];
       let trackerGroups = [];
 
-      if (useOmarSample && startPage === 422 && direction === "up" && newQty === 1 && minorQty === 4 && majorQty === 8 && showNew && showMinor && showMajor) {
-        trackerGroups = OMAR_SAMPLE.pagesTracker;
-        rows = hijriDays.map((hd, i) => ({
-          dayName: hd.dayName,
-          dateLabel: hd.dateLabel,
-          newText: OMAR_SAMPLE.newLessons[i],
-          minorText: OMAR_SAMPLE.minor[i],
-          majorText: OMAR_SAMPLE.major[i]
-        }));
-      } else {
-        ({rows, trackerGroups} = buildRows(hijriDays, {showNew, showMinor, showMajor, startPage, newQty, minorQty, majorQty}));
-}
+      ({rows, trackerGroups} = buildRows(hijriDays, {showNew, showMinor, showMajor, startPage, newQty, minorQty, majorQty}));
+      // TEST layouts: expose the exact source rows used for the classic sheet,
+      // so experimental layouts never re-parse (and mangle) DOM text.
+      window.__masarSheetData = {
+        blank: false,
+        rows: rows.map(r => ({dayName:r.dayName, dateLabel:r.dateLabel, newText:r.newText, minorText:r.minorText, majorText:r.majorText})),
+        meta: {student, teacher, project:projectName, halaqah, complex,
+               from:"من " + firstDay.fullLabel, to:"إلى " + lastDay.fullLabel}
+      };
 
       // Build 2 rows for monthly tracker
       const row1Groups = [];
@@ -638,17 +610,20 @@ if(window.A)window.print=function(){A.print()};
       }
     }
 
-    document.getElementById("btnGenerate").addEventListener("click", () => {
+    function updateSchedule() {
       isBlankTemplate = false;
       useOmarSample = false;
       renderSheet();
       showToast("تم تحديث الجدول بنجاح");
-    });
+    }
+    document.getElementById("btnGenerate").addEventListener("click", updateSchedule);
+    var btnGenTb = document.getElementById("btnGenerateToolbar");
+    if (btnGenTb) btnGenTb.addEventListener("click", updateSchedule);
     function triggerPrint() {
       window.print();
     }
     document.getElementById("btnPrint").addEventListener("click", triggerPrint);
-    document.getElementById("btnPrintToolbar").addEventListener("click", triggerPrint);
+    // btnPrintToolbar/btnPdfToolbar/btnSaveImageToolbar wired in index.html (separated)
 
     // Live update on key text fields
     ["inStudent", "inTeacher", "inHalaqah", "inComplex", "inOrg"].forEach(id => {
@@ -1226,7 +1201,9 @@ if(window.A)window.print=function(){A.print()};
     const PKEY = "masar_projects";
     let projects = [];
     try { projects = JSON.parse(localStorage.getItem(PKEY)) || []; } catch (e) {}
-    const saveProjects = () => { try { localStorage.setItem(PKEY, JSON.stringify(projects)); } catch (e) {} };
+    const saveProjects = () => { try { localStorage.setItem(PKEY, JSON.stringify(projects));
+      const back = JSON.parse(localStorage.getItem(PKEY) || "[]");
+      return Array.isArray(back) && back.length === projects.length; } catch (e) { return false; } };
     let editingId = null, lastScreen = "home", projFilter = "all", mushafMode = "surah";
 
     function getData() {
@@ -1267,6 +1244,7 @@ if(window.A)window.print=function(){A.print()};
     }
     function openProject(id, doPrint) {
       const p = projects.find(x => x.id === id); if (!p) return;
+      if (p.kind === "multitrack" && window.__masarMultitrack) { go("home"); window.__masarMultitrack.open(p); return; }
       setData(p.data); isBlankTemplate = false; useOmarSample = false; renderSheet(); go("editor"); editingId = id; setCurrentPointer(id); setSheetFirst(true);
       if (doPrint) setTimeout(() => window.print(), 350);
     }
@@ -1276,8 +1254,14 @@ if(window.A)window.print=function(){A.print()};
       const ex = projects.find(x => x.id === editingId);
       if (ex) { ex.data = d; ex.title = title; }
       else { editingId = "p" + Date.now(); projects.unshift({ id: editingId, title, status: "active", createdAt: new Date().toISOString().slice(0, 10), data: d }); }
-      saveProjects(); setCurrentPointer(editingId); showToast("تم حفظ المشروع");
+      if (saveProjects()) { setCurrentPointer(editingId); renderHome(); renderProjects(); showToast("تم حفظ المشروع — هتلاقيه في الرئيسية"); }
+      else showToast("تعذّر حفظ المشروع على الجهاز، جرّب تاني");
     }
+    /* إعادة قراءة المشاريع من التخزين (المسارات المتعددة تحفظ من ملف آخر) */
+    window.__masarReloadProjects = function () {
+      try { const v = JSON.parse(localStorage.getItem(PKEY) || "[]"); if (Array.isArray(v)) projects = v; } catch (e) {}
+      renderHome(); renderProjects();
+    };
     function pcard(p) {
       const d = p.data;
       return `<div class="pcard"><div class="t">${esc(p.title)}</div>
@@ -1307,6 +1291,7 @@ if(window.A)window.print=function(){A.print()};
     $("projChips").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; projFilter = b.dataset.f; document.querySelectorAll("#projChips button").forEach(x => x.classList.toggle("on", x === b)); renderProjects(); });
     $("btnNewProj").addEventListener("click", newProject); $("btnNewProj2").addEventListener("click", newProject);
     $("btnSaveProj").addEventListener("click", saveProject);
+    var btnSaveEd = $("btnSaveProjEditor"); if (btnSaveEd) btnSaveEd.addEventListener("click", saveProject);
     // ===== Persistence: autosave current project + restore on entry =====
     // Cause of loss before: a project was only stored on explicit «حفظ المشروع»,
     // and marks only persisted when editingId pointed at an already-saved project;
@@ -1332,7 +1317,7 @@ if(window.A)window.print=function(){A.print()};
     function persistMarks(){ autosaveCurrent(); }
     document.addEventListener("input", e => { if (e.target.closest && e.target.closest("#screen-editor")) queueAutosave(); });
     document.addEventListener("change", e => { if (e.target.closest && e.target.closest("#screen-editor")) queueAutosave(); });
-    document.addEventListener("click", e => { if (e.target.closest && e.target.closest("#screen-editor button") && !e.target.closest("#btnEdBack,#btnPrint,#btnPrintToolbar")) queueAutosave(); });
+    document.addEventListener("click", e => { if (e.target.closest && e.target.closest("#screen-editor button") && !e.target.closest("#btnEdBack,#btnPrint,#btnPrintToolbar,#btnPdfToolbar,#btnSaveImageToolbar")) queueAutosave(); });
     window.addEventListener("beforeunload", autosaveCurrent);
     document.addEventListener("visibilitychange", () => { if (document.hidden) autosaveCurrent(); });
 
@@ -1377,7 +1362,7 @@ if(window.A)window.print=function(){A.print()};
       if (raw) { try { const id = JSON.parse(raw).id; if (id) p = projects.find(x => x.id === id); } catch (e) {} }
       else if (projects.length) { p = projects.slice().sort((a,b)=>String(b.updatedAt||b.createdAt||"").localeCompare(String(a.updatedAt||a.createdAt||"")))[0]; }
       autosaveReady = true;
-      if (!p || !p.data) return false;
+      if (!p || !p.data || p.kind === "multitrack") return false;
       // Prime last project (data/marks/evals) but land on home, not the project.
       setData(p.data); isBlankTemplate = false; useOmarSample = false;
       editingId = p.id; renderSheet(); setCurrentPointer(p.id);

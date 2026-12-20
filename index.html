@@ -15,8 +15,8 @@
   <meta name="twitter:description" content="جداول حفظ ومراجعة للقرآن الكريم مع مصحف يعمل بدون إنترنت. التطبيق كاملًا صدقة عن جميع المسلمين.">
   <meta name="twitter:image" content="https://masar-3tt.pages.dev/icon-512.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="icon" type="image/png" sizes="64x64" href="https://masar-3tt.pages.dev/favicon-64.png">
-  <link rel="apple-touch-icon" href="https://masar-3tt.pages.dev/apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="64x64" href="favicon-64.png">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="application-name" content="مسار">
@@ -26,13 +26,13 @@
 <link rel="stylesheet" href="multitrack.css">
 </head>
 <body>
-<div id="masar-splash" role="status" aria-label="جاري تحميل تطبيق مسار"><div class="sp-card"><img src="https://masar-3tt.pages.dev/icon-512.png" alt="أيقونة تطبيق مسار"><h1>تطبيق مسار</h1><p class="sp-sub">جداول حفظ ومراجعة القرآن الكريم</p><div class="sp-orn">✦ ✦ ✦</div><span class="sp-ver">الإصدار 1.0</span><div class="sp-bar"><div class="sp-fill"></div></div></div></div>
+<div id="masar-splash" role="status" aria-label="جاري تحميل تطبيق مسار"><div class="sp-card"><img src="icon-512.png" alt="أيقونة تطبيق مسار"><h1>تطبيق مسار</h1><p class="sp-sub">جداول حفظ ومراجعة القرآن الكريم</p><div class="sp-orn">✦ ✦ ✦</div><span class="sp-ver">الإصدار 1.0</span><div class="sp-bar"><div class="sp-fill"></div></div></div></div>
   <header class="app-header">
-    <button type="button" id="hdrRight" class="hdr-btn" aria-label="الإشعارات — قريبًا"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M13.7 20a2 2 0 0 1-3.4 0"/></svg><span class="dot" id="hdrDot"></span></button>
-    <div class="hdr-brand"><img src="https://masar-3tt.pages.dev/icon-192.png" alt="" style="border-radius:12px"><div><h1 id="hdrTitle">مسار</h1><p id="hdrSub">جداول الحفظ والمراجعة</p></div></div>
+    <button type="button" id="hdrRight" class="hdr-btn" aria-label="الإشعارات"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M13.7 20a2 2 0 0 1-3.4 0"/></svg><span class="dot" id="hdrDot"></span></button>
+    <div class="hdr-brand"><img src="icon-192.png" alt="" style="border-radius:12px"><div><h1 id="hdrTitle">مسار</h1><p id="hdrSub">جداول الحفظ والمراجعة</p></div></div>
     <button type="button" id="hdrLeft" class="hdr-btn" aria-label="العلامة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M6 3h12v18l-6-4-6 4z"/><circle cx="12" cy="8" r="1.6" fill="currentColor" stroke="none"/></svg></button>
     <button type="button" id="hdrBack" class="hdr-btn" aria-label="رجوع" style="display:none">→</button>
-    <div class="header-actions" style="display:none"><button type="button" class="btn btn-light" id="btnPrint">طباعة / حفظ PDF</button></div>
+    <div class="header-actions" style="display:none"><button type="button" class="btn btn-light" id="btnPrint">طباعة</button></div>
   </header>
 
   <div class="screen scr on" data-s="home">
@@ -93,7 +93,7 @@
   </div>
   <div class="settings-group">
     <div class="settings-group-title">التطبيق والمظهر</div>
-    <div class="set-row"><span class="set-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M13.7 20a2 2 0 0 1-3.4 0"/></svg></span><div class="set-label">الإشعارات</div><span class="soon-badge">قريبًا</span><input type="checkbox" id="setNotify" disabled style="display:none"></div>
+    <div class="set-row" id="notifyRow"><span class="set-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M13.7 20a2 2 0 0 1-3.4 0"/></svg></span><div class="set-label">الإشعارات العامة<span class="set-sub" id="notifyStatus" style="display:block;font-size:.78rem;color:#7a6a52;line-height:1.7">فعّلها وهيوصلك تنبيه عند نزول تحديث جديد</span><span style="display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap"><label for="setNotifyTime" style="font-size:.85rem"></label><input type="time" id="setNotifyTime" value="" style="padding:7px 10px;border:1px solid #d8c58d;border-radius:10px;background:#fffdf6;font-family:inherit"><button type="button" class="btn btn-outline" id="btnNotifyTest" style="padding:7px 14px" disabled>جرّب إشعار</button></span></div><label class="switch"><input type="checkbox" id="setNotify"><i></i></label></div>
     <div class="set-row"><span class="set-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 21h16"/></svg></span><div class="set-label">رقم الإصدار (التحديث)</div><span class="set-value"><b>1.0</b></span></div>
     <div class="set-row" id="aboutRow" style="cursor:pointer"><span class="set-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg></span><div class="set-label">عن تطبيق مسار</div><span class="set-value">إصدار 1.0 <span dir="ltr">‹</span></span></div>
     <div class="about-box on" id="aboutBox"><b>مسار — جداول الحفظ والمراجعة والمصحف</b><br>أنا مطوّر خيري، وهذا التطبيق كاملًا صدقةٌ عن جميع المسلمين، نسأل الله أن يتقبّله وينفع به، وأن يجعله في ميزان حسنات كل من ساهم فيه أو نشره أو دعا لنا بظهر الغيب.<br>مصحف المدينة ١٤٤١ هـ (٦٠٤ صفحات): مدمج كاملًا في تطبيق أندرويد للعمل دون نت، وعلى الويب يُحفظ تلقائيًا ما تفتحه ويمكن تنزيله كاملًا من الإعدادات. وجداول شهرية جاهزة للطباعة.<br><b>رقم الإصدار: 1.0</b></div>
@@ -102,7 +102,6 @@
     <div class="settings-group-title">لون ورقة الجدول والتطبيق</div>
     <div class="theme-swatches" id="themeSwatches"></div>
     <div class="custom-color-row"><label for="inCustomColor">أو اختر لونًا مخصصًا:</label><input type="color" id="inCustomColor" value="#5c3d2e"></div>
-    <div class="set-row soon" aria-disabled="true"><span class="set-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="3.5"/><path d="M6.5 21 3 14h7z"/><circle cx="17.5" cy="17.5" r="3.5"/></svg></span><div class="set-label">أشكال الجدول</div><span class="soon-badge">قريبًا</span></div>
   </div>
   <div class="settings-group">
     <div class="settings-group-title">النسخ الاحتياطي</div>
@@ -164,13 +163,13 @@
 <div class="row3"><select id="pickSurah"></select><select id="pickPage"></select><input type="number" id="pickAyah" min="1" value="1" aria-label="رقم الآية"></div><div class="hint" id="pickHint"></div>
 <input type="hidden" id="inStartPage" value="422"><button type="button" id="btnPickStart" style="display:none"></button><span id="customNewQtyAnchor"></span>
 <div class="lbl">٢ — كم صفحة تريد يوميًا؟</div><div class="chips2" id="qtyChips"></div>
-<select id="inNewQtyPreset" style="display:none"><option value="0.25">ربع وجه</option><option value="0.5">نصف وجه</option><option value="0.75">ثلاثة أرباع وجه</option><option value="1" selected>وجه واحد</option><option value="1.5">وجه ونصف</option><option value="2">وجهان</option><option value="custom">مخصص</option></select>
-<div class="form-group" id="customNewQtyWrap" style="display:none;margin-top:8px"><label for="inNewQty">الكمية المخصصة (بالوجه)</label><input type="number" id="inNewQty" min="0.1" max="10" step="0.05" value="1"></div>
+<select id="inNewQtyPreset" style="display:none"><option value="" selected>— اختر —</option><option value="0.25">ربع وجه</option><option value="0.5">نصف وجه</option><option value="0.75">ثلاثة أرباع وجه</option><option value="1">وجه واحد</option><option value="1.5">وجه ونصف</option><option value="2">وجهان</option><option value="custom">مخصص</option></select>
+<div class="form-group" id="customNewQtyWrap" style="display:none;margin-top:8px"><label for="inNewQty">الكمية المخصصة (بالوجه)</label><input type="number" id="inNewQty" min="0.1" max="10" step="0.05" value="" placeholder="اختر الكمية"></div>
 <div class="info"><b>ⓘ نهاية الخطة (تُحسب تلقائيًا)</b><div class="hint" id="newEndHint"></div></div>
 </div></div>
 <div class="sec on" id="secMinor"><div class="sec-h"><span class="ico o">↻</span><b>المراجعة الصغرى</b><label class="sw"><input type="checkbox" id="chkMinor" checked><i></i><span class="s-on">مفعّل</span><span class="s-off">معطّل</span></label></div>
 <div class="sec-body">
-<div class="lbl">عدد الأوجه يوميًا</div><select id="inMinorQty"><option>0.5</option><option>1</option><option>1.5</option><option>2</option><option>3</option><option selected>4</option><option>5</option><option>6</option><option>8</option><option>10</option><option>15</option><option>20</option></select>
+<div class="lbl">عدد الأوجه يوميًا</div><select id="inMinorQty"><option value="" selected>— اختر —</option><option>0.5</option><option>1</option><option>1.5</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>8</option><option>10</option><option>15</option><option>20</option></select>
 <div class="lbl">مكان المراجعة</div><div class="seg2" data-t="minorMode"><button type="button" data-v="next">تالية للدرس مباشرة</button><button type="button" data-v="else">في أي مكان آخر</button></div><input type="hidden" id="minorMode" value="next">
 <div id="minElse" style="display:none">
 <div class="lbl">اتجاه المراجعة</div><div class="seg2" data-t="inDirMinor"><button type="button" data-v="down">من البقرة إلى الناس</button><button type="button" data-v="up">من الناس إلى البقرة</button></div><input type="hidden" id="inDirMinor" value="down">
@@ -183,7 +182,7 @@
 
 <div id="wMajS">
 <div class="lbl">١ — البداية: السورة ← الصفحة ← الآية</div><div class="row3"><select id="majFrom"></select><select id="majPickPage"></select><input type="number" id="majFromAyah" min="1" value="1" aria-label="رقم الآية"></div><div class="hint" id="majFromHint"></div>
-<div class="lbl">٢ — أوجه الكبرى يوميًا</div><select id="inMajorQty"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option selected>8</option><option>10</option><option>12</option><option>15</option><option>20</option></select><div class="info"><b>ⓘ نهاية المراجعة (تُحسب تلقائيًا)</b><div class="hint" id="majHint"></div></div><div style="display:none"><div class="lbl">٢ — النهاية</div><select id="majEndMode"><option value="ayah">بسورة وآية</option><option value="pages">بعدد الأوجه</option></select>
+<div class="lbl">٢ — أوجه الكبرى يوميًا</div><select id="inMajorQty"><option value="" selected>— اختر —</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>8</option><option>10</option><option>12</option><option>15</option><option>20</option></select><div class="info"><b>ⓘ نهاية المراجعة (تُحسب تلقائيًا)</b><div class="hint" id="majHint"></div></div><div style="display:none"><div class="lbl">٢ — النهاية</div><select id="majEndMode"><option value="ayah">بسورة وآية</option><option value="pages">بعدد الأوجه</option></select>
 <div id="wMajP" style="display:none"><div class="lbl">نطاق المراجعة (بالأوجه)</div><input type="number" id="majPages" min="1" max="604" value="20"></div>
 <div id="wMajA"><div class="row3" style="margin-top:6px"><select id="majTo"></select><select id="majToPage"></select><input type="number" id="majToAyah" min="1" value="1" aria-label="رقم الآية"></div></div></div>
 </div>
@@ -203,9 +202,9 @@
         <div class="form-section-title">ألوان التصميم</div>
 <div class="theme-swatches" id="edSwatches"></div>
 <div class="custom-color-row"><label for="edColor">أو اختر لونًا مخصصًا:</label><input type="color" id="edColor" value="#5c3d2e"></div>
-<div class="set-row soon" aria-disabled="true"><span class="set-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="3.5"/><path d="M6.5 21 3 14h7z"/><circle cx="17.5" cy="17.5" r="3.5"/></svg></span><div class="set-label">أشكال الجدول</div><span class="soon-badge">قريبًا</span></div>
 <div style="display:flex; gap:8px; margin-top:8px;">
           <button type="button" class="btn btn-primary" id="btnGenerate" style="flex:1;">تحديث الجدول</button>
+          <button type="button" class="btn btn-accent" id="btnSaveProjEditor" style="flex:1;">حفظ المشروع</button>
         </div>
       </section>
 
@@ -219,10 +218,13 @@
     <!-- Live A4 Preview Pane -->
     <section class="preview-pane">
       <div class="preview-toolbar">
-        <span class="preview-toolbar-note" id="previewNote">مصحف المدينة 1441 هـ مدمج أوفلاين (604 صفحة) • جاهز للطباعة A4 بمقياس 100%</span>
+        <span class="preview-toolbar-note" id="previewNote"></span>
         <button type="button" class="btn btn-light" id="btnEdBack">رجوع</button>
+        <button type="button" class="btn btn-primary" id="btnGenerateToolbar">تحديث الجدول</button>
         <button type="button" class="btn btn-accent" id="btnSaveProj">حفظ المشروع</button>
-        <button type="button" class="btn btn-primary" id="btnPrintToolbar">طباعة / PDF</button>
+        <button type="button" class="btn btn-primary" id="btnSaveImageToolbar">🖼 حفظ كصورة في المعرض</button>
+        <button type="button" class="btn btn-primary" id="btnPrintToolbar">🖨 طباعة</button>
+        <button type="button" class="btn btn-primary" id="btnPdfToolbar">📄 حفظ PDF</button>
       </div>
       <div class="sheet-scaler">
         <div class="sheet-frame" id="sheetFrame">
@@ -259,17 +261,17 @@
   };
   let currentScreen='home', suppressReveal=false;
   const HEADERS={
-    home:{t:'مسار',sub:'جداول الحفظ والمراجعة',right:'bell',left:'bookmark',ra:'الإشعارات — قريبًا',la:'علامة التلاوة'},
+    home:{t:'مسار',sub:'جداول الحفظ والمراجعة',right:'bell',left:'bookmark',ra:'الإشعارات',la:'علامة التلاوة'},
     projects:{t:'المشاريع',sub:'',right:'sliders',left:'plus',ra:'ترتيب المشاريع',la:'مشروع جديد'},
     mushaf:{t:'المصحف',sub:'مصحف المدينة ١٤٤١ هـ',right:'search',left:'bookmark',ra:'بحث',la:'علامة التلاوة'},
     settings:{t:'الإعدادات',sub:'ضبط تفضيلات تطبيق مسار',right:'search',left:'bookmark',ra:'بحث في الإعدادات',la:'علامة التلاوة'},
-    editor:{t:'جدول الحفظ والمراجعة',sub:'إنشاء وتحرير المشروع',right:'back',left:'print',ra:'رجوع',la:'طباعة / حفظ PDF'}
+    editor:{t:'جدول الحفظ والمراجعة',sub:'إنشاء وتحرير المشروع',right:'back',left:'print',ra:'رجوع',la:'طباعة'}
   };
   function updateHeader(sc){
     currentScreen=sc; document.body.dataset.screen=sc;
     const h=HEADERS[sc]||HEADERS.home;
     el('hdrTitle').textContent=h.t; el('hdrSub').textContent=h.sub;
-    el('hdrRight').innerHTML=IC[h.right]+(sc==='home'&&ui.notify?'<span class="dot"></span>':'');
+    el('hdrRight').innerHTML=IC[h.right]+(sc==='home'&&window.__masarNotify&&window.__masarNotify.prefs().enabled?'<span class="dot"></span>':'');
     el('hdrLeft').innerHTML=IC[h.left];
     el('hdrRight').setAttribute('aria-label',h.ra); el('hdrLeft').setAttribute('aria-label',h.la);
   }
@@ -309,7 +311,7 @@
   pcard=function(p){
     const d=p.data||{}, h=d.hijri||{};
     const date=(h.day?toArabicDigits(h.day)+' ':'')+(HIJRI_MONTHS[h.month]||'')+(h.year?' '+toArabicDigits(h.year):'');
-    const qty=p.status==='tpl'?'جدول فارغ للتخصيص':(formatQtyArabic(d.newQty||1)+' / يوم');
+    const qty=p.kind==='multitrack'?'مسارات متعددة':(p.status==='tpl'?'جدول فارغ للتخصيص':(formatQtyArabic(d.newQty||1)+' / يوم'));
     return '<div class="pcard" data-card="'+p.id+'"><div class="thumb"></div><div class="pcard-main">'
       +'<div class="t">'+esc(p.title)+'</div>'
       +'<div class="m">'+IC.cal+'<span>'+esc(date)+'</span>'+(d.student?'<span>• '+esc(d.student)+'</span>':'')+'</div>'
@@ -382,12 +384,11 @@
   /* Settings: offline / notify / print size */
   function applyUI(){
     document.body.classList.remove('dark');
-    el('setOffline').checked=ui.offline!==false; el('setNotify').checked=ui.notify!==false;
+    el('setOffline').checked=ui.offline!==false;
     el('setPrintSize').value=ui.printSize||'A4';
     let st=el('printSizeStyle'); if(!st){st=document.createElement('style');st.id='printSizeStyle';document.head.appendChild(st);}
     const h=ui.printSize==='A5'?'200mm':ui.printSize==='Letter'?'268mm':'286mm';
     st.textContent='@page{size:'+(ui.printSize||'A4')+' portrait;margin:3.5mm 4mm}@media print{.sheet-frame{height:'+h+'!important}}';
-    const note=el('previewNote'); if(note) note.textContent='مصحف المدينة 1441 هـ (604 صفحة) • جاهز للطباعة '+(ui.printSize||'A4')+' بمقياس 100%';
     updateHeader(currentScreen);
   }
   el('setOffline').addEventListener('change',e=>{ui.offline=e.target.checked;saveUI();showToast(ui.offline?'العمل بدون إنترنت مفعّل: المصحف والمشاريع محفوظة على الجهاز':'تنبيه: التطبيق يعمل أصلًا بدون إنترنت، وبياناتك محلية على الجهاز');});
@@ -490,8 +491,9 @@
   <div class="auto-card">
     <h2>حفظ الجدول</h2>
     <p>اختر طريقة الحفظ:</p>
-    <button type="button" class="auto-opt" id="printImageBtn"><span class="ic">🖼</span><span><b>حفظ كصورة</b><small>صورة PNG للجدول كاملًا، جاهزة للإرسال والمشاركة</small></span></button>
-    <button type="button" class="auto-opt" id="printPdfBtn"><span class="ic">⎙</span><span><b>حفظ PDF / طباعة</b><small>طباعة أو حفظ PDF على ورقة A4 كما هو الآن</small></span></button>
+    <button type="button" class="auto-opt" id="printImageBtn"><span class="ic">🖼</span><span><b>حفظ كصورة في المعرض</b><small>صورة PNG للجدول كاملًا — في التطبيق تُحفظ في المعرض (Pictures/Masar)، وعلى الموقع تنزل ملفًا</small></span></button>
+    <button type="button" class="auto-opt" id="printOnlyBtn"><span class="ic">🖨</span><span><b>طباعة</b><small>طباعة الجدول على ورقة A4 بطابعة</small></span></button>
+    <button type="button" class="auto-opt" id="printPdfBtn"><span class="ic">📄</span><span><b>حفظ PDF</b><small>حفظ الجدول ملف PDF بمقاس A4 — اختر «حفظ كـ PDF» من نافذة الطباعة</small></span></button>
     <div class="auto-status" id="printChoiceStatus"></div>
     <div class="auto-actions"><button type="button" class="auto-btn alt" data-auto-close>إلغاء</button></div>
   </div>
@@ -902,15 +904,17 @@
   }
   let lastPrintTitle='', lastImageFileName='';
   const origPrint=window.print.bind(window);
-  function printPdf(){
+  function doPrint(kind){
     const prevTitle=document.title;
     lastPrintTitle=projectFileTitle();
     document.title=lastPrintTitle;
     const restore=()=>{ document.title=prevTitle; window.removeEventListener('afterprint',restore); };
     window.addEventListener('afterprint',restore);
     setTimeout(restore,4000);
+    if(kind==='pdf'&&typeof showToast==='function') showToast('اختر «حفظ كـ PDF» من نافذة الطباعة');
     return origPrint();
   }
+  function printPdf(){ return doPrint('pdf'); }
   /* ---- Print choice: image (PNG) or PDF/print ---- */
   let imgLibReady=null;
   function loadImgLib(){
@@ -929,9 +933,12 @@
     imgLibReady.catch(()=>{ imgLibReady=null; });
     return imgLibReady;
   }
-  async function saveSheetImage(){
-    const status=el('printChoiceStatus');
-    const sheet=el('sheetFrame');
+  async function saveSheetImage(sheetEl,nameOverride,statusEl){
+    const status=statusEl||el('printChoiceStatus');
+    // Multitrack overlay sheet wins when open; otherwise classic sheet.
+    // (Previously always captured #sheetFrame, so saving from multitrack
+    // grabbed the hidden classic sheet and looked like nothing saved.)
+    const sheet=sheetEl||document.querySelector('#mtOverlay .mt-sheet')||el('sheetFrame');
     if(!sheet) throw new Error('لا توجد ورقة جدول');
     status.textContent='جارٍ تجهيز الصورة…';
     await loadImgLib();
@@ -942,8 +949,8 @@
     holder.style.cssText='position:absolute;top:0;left:-10000px;width:840px;background:#fff;';
     const clone=sheet.cloneNode(true);
     clone.removeAttribute('id');
-    clone.querySelectorAll('.eval-sel').forEach(x=>x.remove());clone.querySelectorAll('.eval-print').forEach(x=>x.style.display='inline');
-    clone.style.width='202mm'; clone.style.margin='0 auto'; clone.style.boxShadow='none'; clone.style.transform='none';
+    clone.querySelectorAll('.eval-sel,.mt-rating-sel').forEach(x=>x.remove());clone.querySelectorAll('.eval-print,.mt-rating-print').forEach(x=>x.style.display='inline');
+    clone.style.width='202mm'; clone.style.height='auto'; clone.style.minHeight='0'; clone.style.margin='0 auto'; clone.style.boxShadow='none'; clone.style.transform='none';
     holder.appendChild(clone);
     document.body.appendChild(holder);
     let canvas;
@@ -953,7 +960,7 @@
         width:clone.scrollWidth, height:clone.scrollHeight, windowWidth:900
       });
     }finally{ holder.remove(); }
-    const fileName=projectFileTitle()+'.png';
+    const fileName=(nameOverride||projectFileTitle())+'.png';
     lastImageFileName=fileName;
     const blob=await new Promise(res=>canvas.toBlob(res,'image/png'));
     if(!blob) throw new Error('تعذّر إنشاء الصورة');
@@ -964,13 +971,13 @@
         r.onerror=rej; r.readAsDataURL(blob);
       });
       window.A.saveImage(b64,fileName);
-      status.textContent='تم إرسال الصورة للحفظ على جهازك…';
+      status.textContent='جارٍ حفظ الصورة في المعرض (Pictures/Masar)…';
     }else{
       const a=document.createElement('a');
       a.href=URL.createObjectURL(blob); a.download=fileName;
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(()=>URL.revokeObjectURL(a.href),4000);
-      status.textContent='تم تنزيل الصورة: '+fileName;
+      status.textContent='تم تنزيل الصورة ملفًا: '+fileName+' — هتلاقيها في التنزيلات والمعرض';
     }
     if(typeof showToast==='function') showToast('تم حفظ صورة الجدول');
     return {fileName,width:canvas.width,height:canvas.height,size:blob.size};
@@ -980,16 +987,36 @@
     if(status) status.textContent=ok?'تم حفظ الصورة في معرض جهازك ✅':'لم تُحفظ الصورة، جرّب مرة أخرى';
     if(ok) setTimeout(()=>el('printChoiceOv').classList.remove('on'),900);
   };
+  el('printOnlyBtn').addEventListener('click',()=>{
+    el('printChoiceOv').classList.remove('on');
+    doPrint('print');
+  });
   el('printPdfBtn').addEventListener('click',()=>{
     el('printChoiceOv').classList.remove('on');
     printPdf();
   });
+  // Direct separated buttons (classic editor toolbar) — no modal needed.
+  const wireSave=(id,fn)=>{ const b=el(id); if(b) b.addEventListener('click',async()=>{
+    b.disabled=true;
+    try{ await fn(); }
+    catch(e){ console.error(e); if(typeof showToast==='function') showToast('تعذّر حفظ الصورة، جرّب مرة أخرى'); }
+    finally{ b.disabled=false; }
+  }); };
+  wireSave('btnSaveImageToolbar',()=>saveSheetImage(el('sheetFrame')));
+  wireSave('btnPrintToolbar',()=>doPrint('print'));
+  wireSave('btnPdfToolbar',()=>doPrint('pdf'));
+  // Shared by multitrack (and any other sheet): image / print / PDF apart.
+  window.__masarSaveButtons={
+    image:(sheetEl,name,statusEl)=>saveSheetImage(sheetEl,name,statusEl),
+    print:()=>doPrint('print'),
+    pdf:()=>doPrint('pdf')
+  };
   el('printImageBtn').addEventListener('click',async()=>{
     const btn=el('printImageBtn'); btn.disabled=true;
     try{ await saveSheetImage(); }
     catch(e){
       console.error(e);
-      el('printChoiceStatus').textContent='تعذّر حفظ الصورة ('+(e&&e.message?e.message:e)+'). جرّب «حفظ PDF / طباعة».';
+      el('printChoiceStatus').textContent='تعذّر حفظ الصورة ('+(e&&e.message?e.message:e)+'). جرّب «حفظ PDF» أو «طباعة».';
     }finally{ btn.disabled=false; }
   });
   window.print=function(){
@@ -1147,6 +1174,12 @@
 })();
 </script>
 
+<script src="account-config.js"></script>
+<script src="account.js"></script>
+<script src="multitrack.js"></script>
+<script src="instructions.js"></script>
+<script src="notifications.js"></script>
+<script src="update.js"></script>
 <script>
 (function(){var sp=document.getElementById('masar-splash');if(!sp)return;var done=false;
 function hide(){if(done)return;done=true;sp.classList.add('hide');
@@ -1157,9 +1190,5 @@ else window.addEventListener('load',ready);
 setTimeout(hide,6000); /* safety cap; click hides sooner */
 sp.addEventListener('click',hide);})();
 </script>
-<script src="account-config.js"></script>
-<script src="account.js"></script>
-<script src="multitrack.js"></script>
-<script src="instructions.js"></script>
 </body>
 </html>
