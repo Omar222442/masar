@@ -1,6 +1,6 @@
-const CACHE = 'masar-web-v1.0-r19-mushaf-fonts';
+const CACHE = 'masar-web-v1.0-r20-instructions';
 const KEEP = [CACHE, 'masar-mushaf-v1', 'masar-ocr-v1'];
-const CORE = ['./', './index.html', './fonts.css', './manifest.webmanifest', './app.css', './data.js', './app.js', './account-config.js', './account.js', './multitrack.css', './multitrack.js', './feedback.html', './privacy.html', './download.html', './img/html2canvas.part0', './img/html2canvas.part1', './img/html2canvas.part2', './ocr/tesseract.min.js'];
+const CORE = ['./', './index.html', './fonts.css', './manifest.webmanifest', './app.css', './data.js', './app.js', './account-config.js', './account.js', './multitrack.css', './multitrack.js', './instructions.js', './feedback.html', './privacy.html', './download.html', './img/html2canvas.part0', './img/html2canvas.part1', './img/html2canvas.part2', './ocr/tesseract.min.js'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).then(() => self.skipWaiting()));
 });
@@ -60,7 +60,7 @@ self.addEventListener('fetch', e => {
     return;
   }
   const fresh = e.request.mode === 'navigate' ||
-    /\/(index\.html|data\.js|app\.js|app\.css|fonts\.css|account-config\.js|account\.js|layouts\.js|layouts\.css|multitrack\.js|multitrack\.css|feedback\.html|privacy\.html|download\.html|manifest\.webmanifest)?$/.test(url.pathname);
+    /\/(index\.html|data\.js|app\.js|app\.css|fonts\.css|account-config\.js|account\.js|layouts\.js|layouts\.css|multitrack\.js|multitrack\.css|instructions\.js|feedback\.html|privacy\.html|download\.html|manifest\.webmanifest)?$/.test(url.pathname);
   if (fresh) {
     // network-first so published updates reach returning visitors immediately;
     // only navigation requests may fall back to the app shell.

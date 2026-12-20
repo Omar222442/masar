@@ -2,6 +2,8 @@
 "use strict";
 var KEY='masar_multitrack_v1';
 var TYPES=['حفظ','مراجعة','ورد إضافي'];
+var JUZ=[1,22,42,62,82,102,121,142,162,182,201,222,242,262,282,302,322,342,362,382,402,422,442,462,482,502,522,542,562,582];
+function applyJuz(t){var a=+t.fromJuz,b=+t.toJuz;if(!a||!b)return;if(b<a){var x=a;a=b;b=x;t.fromJuz=a;t.toJuz=b;}var sp=JUZ[a-1],ep=(b<30?JUZ[b]-1:604);var e=(typeof MUSHAF_1441_PAGES!=='undefined')?MUSHAF_1441_PAGES[sp]:null;if(e){t.surah=e[0];t.ayah=e[1];}t.ajza=Math.round(((ep-sp+1)/20)*100)/100;}
 function def(){return {tracks:[
  {id:'t-hifz',type:'حفظ',surah:2,ayah:1,ajza:2,days:3},
  {id:'t-review',type:'مراجعة',surah:4,ayah:1,ajza:1,days:4},
@@ -60,6 +62,7 @@ function plan(){
  return days;
 }
 function esc(x){return String(x).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+function juzOpts(sel){var o='';for(var n=1;n<=30;n++)o+='<option value="'+n+'"'+(n===+sel?' selected':'')+'>الجزء '+n+'</option>';return o;}
 function trackCard(t,i){
  var opts='';for(var n=1;n<=114;n++)opts+='<option value="'+n+'"'+(n===+t.surah?' selected':'')+'>'+n+'. '+esc(surahName(n))+'</option>';
  var types=TYPES.map(function(x){return '<option'+(x===t.type?' selected':'')+'>'+x+'</option>';}).join('');
@@ -68,6 +71,7 @@ function trackCard(t,i){
  '<label>نوع المسار<select data-f="type">'+types+'</select></label>'+
  '<label>يبدأ من سورة<select data-f="surah">'+opts+'</select></label>'+
  '<label>من آية<input type="number" min="1" data-f="ayah" value="'+t.ayah+'"></label>'+
+ (t.type==='مراجعة'?'<label>مراجعة من جزء<select data-f="fromJuz"><option value="">— اختر —</option>'+juzOpts(t.fromJuz)+'</select></label><label>إلى جزء<select data-f="toJuz"><option value="">— اختر —</option>'+juzOpts(t.toJuz)+'</select></label>':'')+
  '<label>الهدف (أجزاء)<input type="number" min="0.25" step="0.25" data-f="ajza" value="'+t.ajza+'"></label>'+
  '<label>في كام يوم؟<input type="number" min="1" step="1" data-f="days" value="'+t.days+'"></label>'+
  '<label>ترتيب الأولوية<span class="mt-prio"><button type="button" data-move="-1">↑ قدّمه</button><button type="button" data-move="1">↓ أخّره</button></span></label>'+
@@ -104,7 +108,7 @@ function open(){
    card.querySelectorAll('[data-f]').forEach(function(inp){
     inp.addEventListener('change',function(){
      var f=inp.dataset.f;
-     state.tracks[ti][f]=(f==='type')?inp.value:(+inp.value||1);
+     state.tracks[ti][f]=(f==='type')?inp.value:(inp.value===''?null:(+inp.value||1));if(f==='fromJuz'||f==='toJuz')applyJuz(state.tracks[ti]);
      save();drawTracks();drawPlan();
     });
    });

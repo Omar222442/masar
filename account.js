@@ -315,11 +315,12 @@
         if (pass.length < 6) { setMsg("كلمة السر 6 أحرف على الأقل."); return null; }
         return { email: email, password: pass };
       }
-      function afterAuth(j, email) {
+      function afterAuth(j, email, isNew) {
         if (!saveSession(j, email)) {
           setMsg("تم إنشاء الحساب. فعّله من رابط التأكيد في إيميلك ثم سجّل الدخول.", true); return;
         }
         render();
+        if (isNew) { try { window.dispatchEvent(new CustomEvent('masar:signup')); } catch (e) {} }
         syncNow().then(function () { setMsg("أهلًا بك، تمت مزامنة بياناتك ✓", true); },
           function (e) { setMsg("دخلت بنجاح، وستتم المزامنة عند توفر الاتصال. " + friendly(e)); });
       }
@@ -339,7 +340,7 @@
       el("acctUp").onclick = function () {
         var c = creds(); if (!c) return; setMsg("جاري إنشاء الحساب…", true);
         api("/auth/v1/signup", { method: "POST", body: c })
-          .then(function (j) { afterAuth(j, c.email); }, function (e) { setMsg(friendly(e)); });
+          .then(function (j) { afterAuth(j, c.email, true); }, function (e) { setMsg(friendly(e)); });
       };
     }
   }
