@@ -1,0 +1,1103 @@
+/* مسار — الشيخ والطالب (تجريبي): زر «الطلاب» للشيخ ودخول الطالب برقم الهوية والرمز.
+   السيرفر Supabase (masar-server.sql). إن لم يُفعَّل بعد، يعمل وضع تجريبي محلي
+   على نفس الجهاز بنفس القواعد: هوية فريدة، رمز مشفّر، إيقاف بعد 5 محاولات. */
+(function () {
+  "use strict";
+  /* فصل كامل: الشيخ على teacher.html (أو الرئيسية) والطالب على student.html لوحده */
+  var PAGE = (location.pathname.split("/").pop() || "index.html").toLowerCase();
+  var ROLE_PARAM = new URLSearchParams(location.search).get("role");
+  if (ROLE_PARAM === "student" && PAGE !== "student.html") { location.replace("student.html"); return; }
+  if (ROLE_PARAM === "teacher" && PAGE === "student.html") { location.replace("teacher.html"); return; }
+  var IS_STUDENT = window.MASAR_APP_MODE === "student" || PAGE === "student.html";
+  var CFG = window.MASAR_ACCOUNT_CONFIG || {};
+  var URL_ = (CFG.supabaseUrl || "").replace(/\/+$/, ""), KEY = CFG.supabaseAnonKey || "";
+  var LKEY = "masar_students_local_v1", SKEY = "masar_account_session_v1", STUKEY = "masar_student_session_v1";
+  var serverReady = null; // null=غير معروف، true/false
+  function ls(k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } }
+  function save(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+  function esc(t) { return String(t == null ? "" : t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function session() { return ls(SKEY, null); }
+  function teacherId() { var s = session(); return (s && (s.user && s.user.id || s.email)) || "demo-teacher"; }
+  function sha(t) {
+    return crypto.subtle.digest("SHA-256", new TextEncoder().encode("masar:" + t)).then(function (b) {
+      return Array.from(new Uint8Array(b)).map(function (x) { return x.toString(16).padStart(2, "0"); }).join("");
+    });
+  }
+  function api(path, opts, token) {
+    opts = opts || {};
+    return fetch(URL_ + path, {
+      method: opts.method || "GET",
+      headers: { apikey: KEY, Authorization: "Bearer " + (token || KEY), "Content-Type": "application/json", Prefer: "return=representation" },
+      body: opts.body ? JSON.stringify(opts.body) : undefined
+    }).then(function (r) {
+      return r.text().then(function (t) {
+        var j = null; try { j = JSON.parse(t); } catch (e) {}
+        if (!r.ok) { var e = new Error((j && (j.message || j.hint)) || t || r.status); e.status = r.status; e.code = j && j.code; throw e; }
+        return j;
+      });
+    });
+  }
+  function isMissing(e) { return e && (e.status === 404 || e.code === "PGRST202" || e.code === "PGRST205" || /could not find/i.test(e.message || "")); }
+  function friendly(e) {
+    var m = String((e && e.message) || e || "");
+    if (/national_id_taken/.test(m)) return "رقم الهوية ده مسجل لطالب تاني، الرقم ما يتكررش.";
+    if (/secret_must_be_6/.test(m)) return "الرمز السري لازم يكون 6 أرقام.";
+    if (/invalid_credentials/.test(m)) return "رقم الهوية أو الرمز السري غير صحيح.";
+    if (/locked/.test(m)) return "الحساب موقوف مؤقتًا بعد محاولات غلط كتير، جرّب بعد 15 دقيقة.";
+    if (/not_signed_in/.test(m)) return "سجّل دخولك بحساب الشيخ الأول من الإعدادات.";
+    if (/failed to fetch|network/i.test(m)) return "لا يوجد اتصال بالإنترنت، حاول مرة أخرى.";
+    return "حدث خطأ، حاول مرة أخرى.";
+  }
+
+  /* ---------- طبقة البيانات ---------- */
+  function localAll() { return ls(LKEY, []); }
+  function localSave(a) { save(LKEY, a); }
+  function pub(s) { return { id: s.id, name: s.name, national_id: s.national_id, schedules: s.schedules || [],
+      circle_id: s.circle_id || null, circle_name: s.circle_name || "", teacher_name: s.teacher_name || "",
+      teacher_national_id: s.teacher_national_id || "", archived_at: s.archived_at || null }; }
+
+  function listStudents() {
+    var s = session();
+    if (serverReady !== false && s && s.access_token) {
+      /* أعمدة الربط/الأرشيف إن وُجدت على الخادم، وإلا رجوع آمن للأساسية
+         (الواجهة تعمل قبل تشغيل SQL الميزات دون كسر) */
+      return api("/rest/v1/masar_students?select=id,name,national_id,schedules,circle_id,teacher_national_id,archived_at&order=created_at.asc", {}, s.access_token)
+        .then(function (rows) { serverReady = true; return rows; })
+        .catch(function (e) {
+          if (e && (e.code === "42703" || /column/i.test(e.message || ""))) {
+            return api("/rest/v1/masar_students?select=id,name,national_id,schedules&order=created_at.asc", {}, s.access_token)
+              .then(function (rows) { serverReady = true; return rows; });
+          }
+          if (isMissing(e)) { serverReady = false; return localList(); } throw e;
+        });
+    }
+    return Promise.resolve(localList());
+  }
+  function localList() { return localAll().filter(function (x) { return x.teacher_id === teacherId(); }).map(pub); }
+
+  function addStudent(name, nid, secret) {
+    var s = session();
+    if (serverReady !== false && s && s.access_token) {
+      return api("/rest/v1/rpc/masar_add_student", { method: "POST", body: { p_name: name, p_national_id: nid, p_secret: secret } }, s.access_token)
+        .then(function (r) { serverReady = true; return r; })
+        .catch(function (e) { if (isMissing(e)) { serverReady = false; return localAdd(name, nid, secret); } throw e; });
+    }
+    return localAdd(name, nid, secret);
+  }
+  function localAdd(name, nid, secret) {
+    var all = localAll();
+    if (all.some(function (x) { return x.national_id === nid; })) return Promise.reject(new Error("national_id_taken"));
+    return sha(secret).then(function (h) {
+      var st = { id: "st" + Date.now(), teacher_id: teacherId(), name: name, national_id: nid, secret_hash: h, schedules: [], failed: 0, locked_until: 0 };
+      all.push(st); localSave(all); return pub(st);
+    });
+  }
+  function setSchedules(student, schedules) {
+    var s = session();
+    if (serverReady && s && s.access_token) {
+      return api("/rest/v1/rpc/masar_set_student_schedules", { method: "POST", body: { p_student_id: student.id, p_schedules: schedules } }, s.access_token);
+    }
+    var all = localAll(), st = all.find(function (x) { return x.id === student.id; });
+    if (!st) return Promise.reject(new Error("student_not_found"));
+    st.schedules = schedules; localSave(all); return Promise.resolve(pub(st));
+  }
+  /* الطالب نسي الرمز؟ الشيخ صاحب الطالب هو اللي يغيّره، والقديم ما يشتغلش */
+  function changeStudentSecret(student, secret) {
+    if (!/^[0-9]{6}$/.test(secret)) return Promise.reject(new Error("secret_must_be_6_digits"));
+    var s = session();
+    if (serverReady && s && s.access_token) {
+      return api("/rest/v1/rpc/masar_change_student_secret", { method: "POST", body: { p_student_id: student.id, p_secret: secret } }, s.access_token);
+    }
+    var all = localAll(), st = all.find(function (x) { return x.id === student.id && x.teacher_id === teacherId(); });
+    if (!st) return Promise.reject(new Error("student_not_found"));
+    return sha(secret).then(function (h) {
+      st.secret_hash = h; st.failed = 0; st.locked_until = 0; localSave(all); return pub(st);
+    });
+  }
+  function deleteStudent(student) {
+    var s = session();
+    if (serverReady && s && s.access_token) {
+      return api("/rest/v1/masar_students?id=eq." + encodeURIComponent(student.id), { method: "DELETE" }, s.access_token);
+    }
+    localSave(localAll().filter(function (x) { return x.id !== student.id; }));
+    return Promise.resolve();
+  }
+  /* أرشفة طالب دون مسح بياناته: على الخادم عبر RPC الميزات إن فُعّلت،
+     وإلا محليًا على الجهاز (البيانات والجداول تبقى كما هي). */
+  function archiveStudent(student, archived) {
+    var s = session();
+    if (serverReady && s && s.access_token) {
+      return api("/rest/v1/rpc/masar_teacher_archive_student", { method: "POST",
+        body: { p_student_id: student.id, p_archived: !!archived } }, s.access_token)
+        .catch(function (e) { if (isMissing(e)) return localArchive(student, archived); throw e; });
+    }
+    return localArchive(student, archived);
+  }
+  function localArchive(student, archived) {
+    var all = localAll(), st = all.find(function (x) { return x.id === student.id; });
+    if (st) { st.archived_at = archived ? new Date().toISOString() : null; localSave(all); }
+    var key = "masar_archived_local_v1", ids = ls(key, []);
+    ids = ids.filter(function (x) { return x !== student.id; });
+    if (archived) ids.push(student.id);
+    save(key, ids);
+    return Promise.resolve({ id: student.id, archived_at: archived ? new Date().toISOString() : null, local: true });
+  }
+  function archivedLocalIds() { return ls("masar_archived_local_v1", []); }
+  /* نسخة احتياطية للطلاب: تنزيل ملف بالبيانات والجداول واسترجاعه.
+     الرمز في الملف مشفّر زي ما هو متخزن، مش مكتوب صريح. */
+  function backupStudents() {
+    var s = session();
+    if (serverReady && s && s.access_token) {
+      return api("/rest/v1/masar_students?select=name,national_id,secret_hash,schedules&order=created_at.asc", {}, s.access_token);
+    }
+    return Promise.resolve(localAll().filter(function (x) { return x.teacher_id === teacherId(); })
+      .map(function (x) { return { name: x.name, national_id: x.national_id, secret_hash: x.secret_hash, schedules: x.schedules || [] }; }));
+  }
+  function restoreStudents(rows) {
+    var s = session();
+    if (serverReady && s && s.access_token) {
+      var done = 0, skipped = 0, chain = Promise.resolve();
+      rows.forEach(function (r) {
+        chain = chain.then(function () {
+          return api("/rest/v1/rpc/masar_restore_student", { method: "POST", body: { p_name: r.name, p_national_id: r.national_id, p_secret_hash: r.secret_hash || "", p_schedules: r.schedules || [] } }, s.access_token)
+            .then(function () { done++; }, function () { skipped++; });
+        });
+      });
+      return chain.then(function () { return { done: done, skipped: skipped }; });
+    }
+    var all = localAll(), done2 = 0, skipped2 = 0, jobs = [];
+    rows.forEach(function (r) {
+      var prep = r.secret_hash ? Promise.resolve(r.secret_hash)
+        : (/^[0-9]{6}$/.test(r.secret || "") ? sha(r.secret) : Promise.resolve(""));
+      jobs.push(prep.then(function (h) {
+        if (!r.name || !r.national_id || !h) { skipped2++; return; }
+        var ex = all.find(function (x) { return x.national_id === String(r.national_id); });
+        if (ex && ex.teacher_id !== teacherId()) { skipped2++; return; }
+        if (ex) { ex.name = r.name; ex.secret_hash = h; ex.schedules = r.schedules || []; ex.failed = 0; ex.locked_until = 0; }
+        else all.push({ id: "st" + Date.now() + Math.floor(Math.random() * 1e6), teacher_id: teacherId(), name: r.name, national_id: String(r.national_id), secret_hash: h, schedules: r.schedules || [], failed: 0, locked_until: 0 });
+        done2++;
+      }));
+    });
+    return Promise.all(jobs).then(function () { localSave(all); return { done: done2, skipped: skipped2 }; });
+  }
+  function studentLogin(nid, secret) {
+    if (serverReady !== false) {
+      return api("/rest/v1/rpc/masar_student_login", { method: "POST", body: { p_national_id: nid, p_secret: secret } })
+        .then(function (r) {
+          serverReady = true;
+          /* إصلاح قفل المحاولات: الخادم بيرجع {"error":...} بدل خطأ
+             HTTP عشان العدّاد يتحفظ، فلازم نرفض الدخول هنا بنفس
+             رسائل invalid_credentials / locked الحالية. */
+          if (r && r.error) throw new Error(r.error);
+          return r;
+        })
+        .catch(function (e) { if (isMissing(e) || /failed to fetch|network/i.test(e.message||"")) { serverReady = false; return localLogin(nid, secret); } throw e; });
+    }
+    return localLogin(nid, secret);
+  }
+  function localLogin(nid, secret) {
+    var all = localAll(), st = all.find(function (x) { return x.national_id === nid; });
+    if (!st) return Promise.reject(new Error("invalid_credentials"));
+    if (st.locked_until && st.locked_until > Date.now()) return Promise.reject(new Error("locked"));
+    return sha(secret).then(function (h) {
+      if (h !== st.secret_hash) {
+        st.failed = (st.failed || 0) + 1;
+        if (st.failed >= 5) st.locked_until = Date.now() + 15 * 60 * 1000;
+        localSave(all);
+        throw new Error(st.locked_until > Date.now() ? "locked" : "invalid_credentials");
+      }
+      st.failed = 0; st.locked_until = 0; localSave(all); return pub(st);
+    });
+  }
+
+  /* ---------- الواجهة ---------- */
+  var style = document.createElement("style");
+  style.textContent =
+    ".stu-overlay{position:fixed;inset:0;z-index:9000;background:#f7f1e1;overflow:auto;padding:16px 14px 90px}" +
+    ".stu-wrap{max-width:640px;margin:0 auto}.stu-head{display:flex;align-items:center;gap:10px;margin:6px 0 14px}" +
+    ".stu-head h2{margin:0;color:#5c3d2e;flex:1}.stu-card{background:#fffdf6;border:1px solid #e3d3a8;border-radius:16px;padding:16px;margin:0 0 12px}" +
+    ".stu-card input,.stu-card select{width:100%;box-sizing:border-box;padding:11px 12px;margin:6px 0;border:1px solid #d8c9a3;border-radius:10px;background:#fff;font:inherit}" +
+    ".stu-row{display:flex;gap:8px;flex-wrap:wrap}.stu-row .btn{flex:1;min-width:120px}" +
+    ".stu-msg{font-size:.88rem;font-weight:700;margin:8px 0}.stu-err{color:#a33}.stu-ok{color:#2e7d32}" +
+    ".stu-note{font-size:.82rem;color:#7a6a4f;line-height:1.8}.stu-sched{border-top:1px dashed #d8c9a3;padding:10px 0}" +
+    /* الطالب: الجدول للعرض فقط — لا أزرار تعديل/حفظ/طباعة ولا شريط أشكال الجدول */
+    "body.student-readonly .preview-toolbar,body.student-readonly #lxPanel,body.student-readonly .control-panel," +
+    "body.student-readonly .mt-toolbar,body.student-readonly #mtTracks,body.student-readonly #btnPrint,body.student-readonly #hdrLeft{display:none !important}" +
+    /* الصح ظاهر كما وضعه الشيخ، لكن الطالب لا يضعه ولا يشيله، والتقييم للعرض فقط */
+    "body.student-readonly .chk-box{pointer-events:none !important;cursor:default !important}" +
+    "body.student-readonly .eval-sel,body.student-readonly .mt-rating-sel{display:none !important}" +
+    "body.student-readonly .eval-print,body.student-readonly .mt-rating-print{display:inline !important}" +
+    "body.student-app #bottomNav,body.student-app #hdrRight,body.student-app #hdrLeft,body.student-app #hdrBack{display:none !important}" +
+    "body.student-app [data-s=\"home\"],body.student-app [data-s=\"projects\"],body.student-app [data-s=\"settings\"],body.student-app [data-s=\"mushaf\"]{display:none !important}" +
+    ".stu-teacher-bar{position:fixed;inset-inline:12px;bottom:12px;z-index:9500;background:#5c3d2e;color:#fff8e7;" +
+    "border-radius:14px;padding:10px 12px;display:flex;gap:10px;align-items:center;box-shadow:0 6px 24px rgba(0,0,0,.25)}" +
+    ".stu-teacher-bar span{flex:1;font-weight:700;font-size:.9rem}" +
+    /* رأس جدول الطالب: واضح ومحاذى في النص، من غير قص من اليمين ولا إيميل الشيخ عند الطالب */
+    "body.student-app #acctChip{display:none !important}" +
+    "body.student-readonly,body.teacher-viewing-student{overflow-x:hidden !important}" +
+    "body.student-readonly .app-header,body.teacher-viewing-student .app-header{box-sizing:border-box;width:100%;max-width:100vw}" +
+    "body.student-readonly .hdr-brand,body.teacher-viewing-student .hdr-brand{min-width:0;max-width:100%}" +
+    "body.student-readonly .hdr-brand h1,body.teacher-viewing-student .hdr-brand h1,body.student-readonly .hdr-brand p,body.teacher-viewing-student .hdr-brand p{text-align:center;overflow-wrap:break-word}" +
+    "body.student-readonly #screen-editor,body.teacher-viewing-student #screen-editor{box-sizing:border-box;width:100%;max-width:100vw;overflow-x:hidden}" +
+    "body.student-readonly .preview-pane,body.teacher-viewing-student .preview-pane{box-sizing:border-box;width:100%;max-width:100%;overflow-x:hidden;padding-bottom:96px}" +
+    "body.student-readonly .sheet-scaler,body.teacher-viewing-student .sheet-scaler{box-sizing:border-box;width:100%;max-width:100%}" +
+    ".stu-schedule-head{box-sizing:border-box;width:100%;max-width:720px;margin:0 auto 12px;background:#fffdf6;border:1.5px solid #c9a227;border-radius:16px;padding:14px 16px;text-align:center;color:#5c3d2e}" +
+    ".stu-schedule-head .stu-student-name{font-size:1.35rem;font-weight:800;line-height:1.5;overflow-wrap:break-word}" +
+    ".stu-schedule-head .stu-student-meta{font-size:.92rem;color:#7a6a4f;line-height:1.9;overflow-wrap:break-word}" +
+    "#mtInlinePlan{box-sizing:border-box;width:100%;max-width:100%;margin-top:22px}" +
+    "#mtInlinePlan .mt-plan-title{text-align:center}" +
+    /* أزرار الرأس مخفية عند الطالب: العنوان ياخد العرض كله في النص من غير زحزحة ولا قص */
+    "body.student-app .app-header{grid-template-columns:1fr !important;box-sizing:border-box;width:100%;max-width:100vw}" +
+    "body.student-app .hdr-brand{width:100%;max-width:100%;justify-content:center;text-align:center}" +
+    "body.student-app .hdr-brand>div{min-width:0;max-width:100%}" +
+    "body.student-app .hdr-brand h1,body.student-app .hdr-brand p{text-align:center;overflow-wrap:break-word}" +
+    /* الشيخ وهو بيعرض جدول الطالب: يوصل للجدول والصح علطول من غير شريط أشكال */
+    "body.teacher-viewing-student #lxPanel{display:none !important}" +
+    ".acct-chip{max-width:100%;box-sizing:border-box;overflow-wrap:anywhere;text-align:center}" +
+    /* إظهار/إخفاء الجدولين عند الطالب بقرار الشيخ، البيانات تفضل محفوظة */
+    "body.hide-main-table .preview-pane>.sheet-scaler,body.hide-main-table .preview-pane>.preview-toolbar{display:none !important}" +
+    "body.hide-ajza-table #mtInlinePlan{display:none !important}" +
+    ".stu-vis{margin-top:10px;border-top:1px dashed #d8c9a3;padding-top:8px}" +
+    ".stu-vis-row{display:flex;align-items:center;gap:10px;padding:7px 2px;font-weight:800;color:#5c3d2e}" +
+    ".stu-vis-row>span:first-child{flex:1;text-align:right}" +
+    ".stu-switch{position:relative;width:52px;height:30px;flex:none}" +
+    ".stu-switch input{opacity:0;width:100%;height:100%;margin:0;position:absolute;inset:0;cursor:pointer;z-index:2}" +
+    ".stu-switch i{position:absolute;inset:0;background:#cbbd97;border-radius:999px;transition:.2s}" +
+    ".stu-switch i:before{content:'';position:absolute;top:3px;inset-inline-start:3px;width:24px;height:24px;background:#fff;border-radius:50%;transition:.2s;box-shadow:0 1px 4px rgba(0,0,0,.25)}" +
+    ".stu-switch input:checked+i{background:#5c3d2e}" +
+    ".stu-switch input:checked+i:before{transform:translateX(-22px)}" +
+    /* صفحة تعديل جدول الطالب: لوحة التعديل ظاهرة والجدولان تحت بعض في نفس الصفحة */
+    "body.teacher-editing-student .control-panel{display:block !important}" +
+    "body.teacher-editing-student .app-layout{display:flex !important;flex-direction:column}" +
+    "body.teacher-editing-student .preview-pane{order:-1;width:100%}" +
+    "body.teacher-editing-student .control-panel{order:2;width:100%;box-sizing:border-box}" +
+    "body.student-readonly #mtInlinePanel,body.student-readonly #mtOpenInline{display:none !important}" +
+    "body.teacher-editing-student #mtInlinePanel{display:block !important}" +
+    /* تنقّل الطالب تحت: خطتي / الوقتي / اللي فات / التزامي / المصحف / حسابي */
+    "#stuBottomNav{position:fixed;inset:auto 0 0 0;z-index:9600;background:rgba(255,253,246,.98);border-top:1.5px solid #e3d3a8;display:flex;padding-bottom:env(safe-area-inset-bottom,0px);box-shadow:0 -4px 18px rgba(92,61,46,.12)}" +
+    "#stuBottomNav button{flex:1;border:0;background:none;font:inherit;font-size:.72rem;font-weight:700;color:#7a6a4f;padding:8px 1px 7px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;border-top:3px solid transparent}" +
+    "#stuBottomNav button .stu-nav-ic{font-size:1.15rem;line-height:1}" +
+    "#stuBottomNav button.on{color:#5c3d2e;border-top-color:#c9a227}" +
+    "body.student-app .stu-overlay{padding-bottom:104px}" +
+    "body.student-app.student-mushaf [data-s=\"mushaf\"]{display:block !important;padding-bottom:96px}" +
+    ".stu-lesson-row{display:flex;gap:8px;align-items:flex-start;padding:9px 2px;border-top:1px dashed #e3d3a8}" +
+    ".stu-lesson-row:first-of-type{border-top:0}" +
+    ".stu-lesson-row b{flex:0 0 104px;color:#5c3d2e}" +
+    ".stu-lesson-row span{flex:1;line-height:1.8}" +
+    ".stu-check{flex:0 0 auto !important;font-weight:800;color:#2e7d32}" +
+    ".stu-check.no{color:#a33}" +
+    ".stu-progress{height:18px;background:#efe3c2;border-radius:999px;overflow:hidden;margin:12px 0}" +
+    ".stu-progress i{display:block;height:100%;background:#5c3d2e;border-radius:999px}" +
+    ".stu-big-pct{font-size:2.4rem;font-weight:800;color:#5c3d2e;text-align:center;line-height:1.2}" +
+    "#stuNotify{position:fixed;inset:12px 12px auto 12px;z-index:9800;background:#5c3d2e;color:#fff8e7;border-radius:14px;padding:12px 14px;box-shadow:0 8px 28px rgba(0,0,0,.3);font-weight:800;line-height:1.7;text-align:center}" +
+    ".stu-eval-grid{display:flex;gap:8px;flex-wrap:wrap}.stu-eval-grid>div{flex:1;min-width:140px;background:#fffdf6;border:1px solid #e3d3a8;border-radius:14px;padding:12px;text-align:center}" +
+    ".stu-eval-grid b{display:block;color:#5c3d2e;margin-bottom:6px}.stu-eval-pct{font-size:1.6rem;font-weight:800;color:#5c3d2e}";
+  document.head.appendChild(style);
+
+  var overlay = null;
+  function openOverlay(html) {
+    closeOverlay();
+    overlay = document.createElement("div");
+    overlay.className = "stu-overlay"; overlay.id = "stuOverlay";
+    overlay.innerHTML = '<div class="stu-wrap">' + html + "</div>";
+    document.body.appendChild(overlay);
+    overlay.querySelectorAll("[data-stu-close]").forEach(function (b) { b.onclick = closeOverlay; });
+    return overlay;
+  }
+  function closeOverlay() { if (overlay) { overlay.remove(); overlay = null; } }
+  function head(title, noBack) {
+    return '<div class="stu-head"><h2>' + esc(title) + '</h2>' + (noBack ? "" : '<button type="button" class="btn btn-outline" data-stu-close>رجوع</button>') + '</div>';
+  }
+  /* نوع الحساب تحت الحساب في الإعدادات */
+  function accountTypeRow() {
+    var group = document.getElementById("acctGroup");
+    if (!group || document.getElementById("acctTypeRow")) return;
+    var row = document.createElement("div");
+    row.id = "acctTypeRow"; row.className = "set-row";
+    row.innerHTML = '<div class="set-label">نوع الحساب</div><span class="set-value"><b>' + (IS_STUDENT ? "حساب طالب" : "حساب شيخ") + '</b></span>';
+    group.appendChild(row);
+    if (!IS_STUDENT) {
+      var nrow = document.createElement("div"); nrow.className = "set-row";
+      nrow.innerHTML = '<div class="set-label">الإشعارات</div><button type="button" class="btn btn-outline" id="stuNotifyBtn">تفعيل الإشعارات</button>';
+      group.appendChild(nrow);
+      nrow.querySelector("#stuNotifyBtn").onclick = function () { enableNotifications(); };
+      var lrow = document.createElement("div"); lrow.className = "set-row"; lrow.id = "stuLogoutRow";
+      lrow.innerHTML = '<div class="set-label">الحساب</div><button type="button" class="btn btn-outline" id="stuTeacherLogout">تسجيل خروج</button>';
+      group.appendChild(lrow);
+      lrow.querySelector("#stuTeacherLogout").onclick = function () {
+        var out = document.getElementById("acctOut");
+        if (out) out.click();
+        else { try { localStorage.removeItem(SKEY); } catch (e) {} notify("تم تسجيل الخروج ✓"); setTimeout(function () { location.reload(); }, 700); }
+      };
+    }
+  }
+  function msg(el, t, ok) { if (el) { el.textContent = t || ""; el.className = "stu-msg " + (ok ? "stu-ok" : "stu-err"); } }
+  /* إشعارات: تنبيه داخل التطبيق دائمًا، وإشعار متصفح/جهاز لو مسموح */
+  function notify(title, body) {
+    var old = document.getElementById("stuNotify"); if (old) old.remove();
+    var n = document.createElement("div"); n.id = "stuNotify";
+    n.textContent = title + (body ? " — " + body : "");
+    document.body.appendChild(n);
+    setTimeout(function () { if (n.parentNode) n.remove(); }, 6000);
+    try {
+      if (window.A && typeof window.A.showWirdNotificationNow === "function") window.A.showWirdNotificationNow(title, body || "");
+      else if ("Notification" in window && Notification.permission === "granted") new Notification(title, { body: body || "", icon: "icon-192.png", dir: "rtl", lang: "ar" });
+    } catch (e) {}
+  }
+  function enableNotifications(done) {
+    if (!("Notification" in window)) { notify("الإشعارات داخل التطبيق شغالة ✓"); if (done) done(); return; }
+    if (Notification.permission === "granted") { notify("الإشعارات مفعّلة ✓"); if (done) done(); return; }
+    Notification.requestPermission().then(function (p) {
+      notify(p === "granted" ? "الإشعارات مفعّلة ✓" : "الإشعارات داخل التطبيق شغالة ✓");
+      if (done) done();
+    }, function () { notify("الإشعارات داخل التطبيق شغالة ✓"); if (done) done(); });
+  }
+  function projects() { return ls("masar_projects", []); }
+  /* عزل الطالب: أي بيانات محلية من حساب/طالب قبله تتمسح، الطالب يشوف جداوله هو بس */
+  function purgeStudentLocal() {
+    ["masar_projects","masar_current_project_v1","masar_multitrack_v1","masar_deleted_projects_v1",
+     "masar_account_session_v1","masar_sync_pending_v1","masar_students_local_v1","masar_local_updated_at_v1"]
+     .forEach(function (k) { try { localStorage.removeItem(k); } catch (e) {} });
+    if (window.__masarReloadProjects) window.__masarReloadProjects();
+  }
+
+  /* الصح والتقييم للشيخ فقط: عند الطالب يظهران ولا يتغيّران */
+  document.addEventListener("click", function (e) {
+    if (!document.body.classList.contains("student-readonly")) return;
+    if (e.target.closest && e.target.closest("[data-mark],[data-mark-btn]")) { e.preventDefault(); e.stopPropagation(); }
+  }, true);
+  document.addEventListener("change", function (e) {
+    if (!document.body.classList.contains("student-readonly")) return;
+    if (e.target.closest && e.target.closest("[data-eval],[data-rating]")) { e.preventDefault(); e.stopPropagation(); }
+  }, true);
+
+  /* ----- الشيخ ----- */
+  var teacherView = null, teacherSyncTimer = null;
+  function teacherBar(st) {
+    var old = document.getElementById("stuTeacherBar"); if (old) old.remove();
+    var bar = document.createElement("div");
+    bar.className = "stu-teacher-bar"; bar.id = "stuTeacherBar";
+    bar.innerHTML = "<span>" + esc(st.name) + "</span>" +
+      '<button type="button" class="btn btn-light" id="stuTeacherBack">رجوع لطلابي</button>';
+    document.body.appendChild(bar);
+    bar.querySelector("#stuTeacherBack").onclick = function () {
+      syncTeacherMarks(true); teacherView = null; bar.remove(); clearScheduleHead();
+      var mt = document.getElementById("mtOverlay"); if (mt) mt.remove();
+      teacherScreen();
+    };
+  }
+  /* رأس واضح فوق جدول الطالب عند الشيخ والطالب، وجدول الأجزاء تحت الأساسي قبل الشريط السفلي */
+  function scheduleHead(st, sc, mode) {
+    var old = document.getElementById("stuScheduleHead"); if (old) old.remove();
+    var pane = document.querySelector(".preview-pane"); if (!pane) return;
+    var headEl = document.createElement("div");
+    headEl.className = "stu-schedule-head"; headEl.id = "stuScheduleHead";
+    headEl.innerHTML =  '<div class="stu-student-name">الطالب: ' + esc(st.name) + '</div>' +
+      ((st.circle_name || st.teacher_name) ? '<div class="stu-student-meta">' + (st.circle_name ? 'الحلقة: ' + esc(st.circle_name) : '') + (st.circle_name && st.teacher_name ? ' — ' : '') + (st.teacher_name ? 'المعلم: ' + esc(st.teacher_name) : '') + '</div>' : '') +
+      '<div class="stu-student-meta">رقم الهوية / البطاقة: <span dir="ltr">' + esc(st.national_id) + '</span></div>' +
+      '<div class="stu-student-meta">' + esc((sc && sc.title) || "جدول الحفظ والمراجعة") + '</div>' +
+      '<div style="margin-top:10px">' + evalCardsHtml(sc) + '</div>' +
+      (teacherView && teacherView.student === st ? visTogglesHtml(sc, "stuHead") : "");
+    pane.insertBefore(headEl, pane.firstChild);
+    if (teacherView && teacherView.student === st) bindVisToggles(headEl, st, teacherView.index, "stuHead", function () {
+      /* المفاتيح لعرض الطالب، والشيخ شايف الجدولين دائمًا */
+      document.body.classList.remove("hide-main-table", "hide-ajza-table");
+    });
+    placeAjzaBelowMain();
+    /* إعدادات الأجزاء بين الجدولين في نفس الصفحة، مش مستخبية في لوحة التعديل */
+    var panel = document.getElementById("mtInlinePanel"), wrap = document.getElementById("mtInlinePlan");
+    if (panel && wrap && panel.nextElementSibling !== wrap) wrap.parentNode.insertBefore(panel, wrap);
+    if (mode === "student") applyTableVis(sc);
+    else document.body.classList.remove("hide-main-table", "hide-ajza-table");
+  }
+  function placeAjzaBelowMain() {
+    var scaler = document.querySelector(".preview-pane .sheet-scaler");
+    var wrap = document.getElementById("mtInlinePlan");
+    if (scaler && wrap && wrap.previousElementSibling !== scaler) scaler.parentNode.insertBefore(wrap, scaler.nextSibling);
+    if (window.__masarMultitrack && window.__masarMultitrack.renderInline) window.__masarMultitrack.renderInline();
+    var wrap2 = document.getElementById("mtInlinePlan");
+    if (scaler && wrap2 && wrap2.previousElementSibling !== scaler) scaler.parentNode.insertBefore(wrap2, scaler.nextSibling);
+  }
+  function withAjza(sc) {
+    var data = JSON.parse(JSON.stringify((sc && sc.data) || {}));
+    var legacy = sc && (sc.multitrack || sc.ajzaReview || sc.ajza);
+    if (Array.isArray(legacy)) legacy = { tracks: legacy, marks: {}, ratings: {} };
+    if (!data.ajzaReview && legacy && legacy.tracks) data.ajzaReview = JSON.parse(JSON.stringify(legacy));
+    return data;
+  }
+  /* الجدولان في نفس الصفحة تحت بعض دائمًا عند الشيخ (تعديل/عرض)،
+     وعند الطالب حسب مفاتيح الشيخ. حتى لو الأجزاء لسه فاضية مكانها ظاهر. */
+  function ensureBothTables(st, sc, mode) {
+    var data = withAjza(sc);
+    var mt = window.__masarMultitrack;
+    if (mt && mt.showInline) {
+      if (mt.hasPlan && mt.hasPlan(data.ajzaReview)) mt.showInline(data.ajzaReview, mode === "edit");
+      else if (mode === "edit") mt.showInline(data.ajzaReview || null, true);
+      else if (mt.hideInline) mt.hideInline();
+    }
+    placeAjzaBelowMain();
+    if (mode === "student") applyTableVis(sc);
+    else document.body.classList.remove("hide-main-table", "hide-ajza-table");
+  }
+  function clearScheduleHead() {
+    var old = document.getElementById("stuScheduleHead"); if (old) old.remove();
+    document.body.classList.remove("teacher-viewing-student", "teacher-editing-student", "hide-main-table", "hide-ajza-table");
+  }
+  /* الشيخ يتحكم: جدول الحفظ والمراجعة / جدول مراجعة الأجزاء / الاتنين.
+     الإخفاء بس، البيانات والصح والتقييم ما يتمسحوش. */
+  function tableVis(sc) { return { main: !sc || sc.showMain !== false, ajza: !sc || sc.showAjza !== false }; }
+  function applyTableVis(sc) {
+    var v = tableVis(sc);
+    document.body.classList.toggle("hide-main-table", !v.main);
+    document.body.classList.toggle("hide-ajza-table", !v.ajza);
+    return v;
+  }
+  function visTogglesHtml(sc, prefix) {
+    var v = tableVis(sc);
+    function row(key, label, on) {
+      return '<label class="stu-vis-row"><span>' + label + '</span>' +
+        '<span class="stu-switch"><input type="checkbox" data-vis="' + key + '" data-prefix="' + prefix + '"' + (on ? " checked" : "") + '><i></i></span></label>';
+    }
+    return '<div class="stu-vis">' + row("main", "جدول الحفظ والمراجعة", v.main) + row("ajza", "جدول مراجعة الأجزاء", v.ajza) +
+      '<div class="stu-msg" id="' + prefix + 'VisMsg"></div></div>';
+  }
+  function bindVisToggles(root, st, index, prefix, onApplied) {
+    root.querySelectorAll('[data-vis][data-prefix="' + prefix + '"]').forEach(function (sw) {
+      sw.onchange = function () {
+        var schedules = JSON.parse(JSON.stringify(st.schedules || []));
+        var sc = schedules[index]; if (!sc) return;
+        /* ما نمسحش صح لسه ما اتزامنش وانت بتعرض الجدول */
+        if (teacherView && teacherView.student === st && teacherView.index === index) {
+          clearTimeout(teacherSyncTimer);
+          var proj = projects().find(function (x) { return x.id === teacherView.copyId; });
+          if (proj) {
+            sc.data = JSON.parse(JSON.stringify(proj.data || {}));
+            if (proj.multitrack) sc.multitrack = JSON.parse(JSON.stringify(proj.multitrack));
+          }
+        }
+        if (sw.dataset.vis === "main") sc.showMain = sw.checked; else sc.showAjza = sw.checked;
+        var m = root.querySelector("#" + sw.dataset.prefix + "VisMsg");
+        if (sc.showMain === false && sc.showAjza === false) {
+          sw.checked = true;
+          if (sw.dataset.vis === "main") sc.showMain = true; else sc.showAjza = true;
+          msg(m, "لازم جدول واحد على الأقل.");
+          return;
+        }
+        msg(m, "جاري الحفظ…", true);
+        setSchedules(st, schedules).then(function () {
+          st.schedules = schedules;
+          msg(m, "تم الحفظ ✓", true);
+          if (onApplied) onApplied(schedules[index]);
+        }, function (e) { sw.checked = !sw.checked; msg(m, friendly(e)); });
+      };
+    });
+  }
+  function syncTeacherMarks(now, silent) {
+    if (!teacherView) return;
+    clearTimeout(teacherSyncTimer);
+    var run = function () {
+      if (!teacherView) return;
+      var tv = teacherView, proj = projects().find(function (x) { return x.id === tv.copyId; });
+      if (!proj) return;
+      var schedules = JSON.parse(JSON.stringify(tv.student.schedules || []));
+      if (!schedules[tv.index]) return;
+      schedules[tv.index].data = JSON.parse(JSON.stringify(proj.data || {}));
+      if (proj.data && proj.data.ajzaReview) schedules[tv.index].multitrack = JSON.parse(JSON.stringify(proj.data.ajzaReview));
+      else if (proj.multitrack) schedules[tv.index].multitrack = JSON.parse(JSON.stringify(proj.multitrack));
+      setSchedules(tv.student, schedules).then(function () {
+        tv.student.schedules = schedules;
+        if (!silent && window.showToast) showToast("تم الحفظ ✓");
+      }, function (e) { if (window.showToast) showToast(friendly(e)); });
+    };
+    if (now) run(); else teacherSyncTimer = setTimeout(run, 450);
+  }
+  document.addEventListener("click", function (e) {
+    if (teacherView && e.target.closest && e.target.closest("[data-mark],[data-mark-btn]")) {
+      var btn = e.target.closest("[data-mark],[data-mark-btn]");
+      syncTeacherMarks(false);
+      setTimeout(function () {
+        if (btn.classList.contains("on") && teacherView) {
+          var cell = btn.closest("td");
+          var txt = cell ? cell.textContent.replace(/✓/g, "").replace(/\s+/g, " ").trim() : "";
+          notify(teacherView.student.name + " أنجز ✓", txt.slice(0, 90));
+        }
+      }, 60);
+    }
+  });
+  document.addEventListener("change", function (e) {
+    if (teacherView && e.target.closest && e.target.closest("[data-eval],[data-rating]")) syncTeacherMarks(false);
+  });
+  /* أي تعديل في صفحة تعديل جدول الطالب يتحفظ عند الطالب تلقائيًا */
+  ["input", "change"].forEach(function (ev) {
+    document.addEventListener(ev, function (e) {
+      if (teacherView && document.body.classList.contains("teacher-editing-student") &&
+          e.target.closest && e.target.closest("#screen-editor")) {
+        clearTimeout(teacherSyncTimer);
+        teacherSyncTimer = setTimeout(function () { syncTeacherMarks(true, true); }, 800);
+      }
+    });
+  });
+  function openScheduleCopy(copy) {
+    var all = projects().filter(function (p) { return p.id !== copy.id; });
+    all.unshift(copy); save("masar_projects", all);
+    if (window.__masarReloadProjects) window.__masarReloadProjects();
+    closeOverlay();
+    var cardBtn = document.querySelector('[data-a="open"][data-id="' + copy.id + '"]');
+    if (cardBtn) cardBtn.click();
+  }
+  function teacherScreen() {
+    document.body.classList.remove("student-readonly"); clearScheduleHead();
+    var s = session();
+    var ov = openOverlay(head("طلابي") +
+      '<div class="stu-card"><b>تسجيل طالب جديد</b>' +
+      '<input id="stuName" placeholder="اسم الطالب">' +
+      '<input id="stuNid" placeholder="رقم الهوية / البطاقة" inputmode="numeric" dir="ltr" style="text-align:left">' +
+      '<input id="stuSecret" placeholder="رمز سري 6 أرقام" inputmode="numeric" maxlength="6" dir="ltr" style="text-align:left">' +
+      '<div class="stu-row"><button type="button" class="btn btn-primary" id="stuAdd">إنشاء طالب</button></div>' +
+      '<div class="stu-msg" id="stuMsg"></div>' +
+      (s ? "" : '<p class="stu-note">أنت غير مسجل الدخول: للتجربة المحلية تقدر تضيف طلاب، وللحفظ على السيرفر سجّل دخولك بحساب الشيخ من الإعدادات.</p>') +
+      '<p class="stu-note" id="stuServerNote"></p></div>' +
+      '<div class="stu-card"><b>بحث ونسخة احتياطية</b>' +
+      '<input id="stuSearch" placeholder="ابحث بالاسم أو رقم الهوية">' +
+      '<div class="stu-row"><button type="button" class="btn btn-outline" id="stuBackup">تنزيل نسخة احتياطية للطلاب</button>' +
+      '<button type="button" class="btn btn-outline" id="stuRestore">استرجاع نسخة احتياطية</button></div>' +
+      '<input type="file" id="stuRestoreFile" accept=".json,application/json" style="display:none">' +
+      '<div class="stu-msg" id="stuBackupMsg"></div>' +
+      '<p class="stu-note">الملف فيه بيانات طلابك وجداولهم، والرمز السري مشفّر. احتفظ بيه في مكان آمن وما تبعتهوش لحد.</p></div>' +
+      '<div id="stuList"></div>');
+    var m = ov.querySelector("#stuMsg");
+    ov.querySelector("#stuAdd").onclick = function () {
+      var name = ov.querySelector("#stuName").value.trim(),
+          nid = ov.querySelector("#stuNid").value.trim(),
+          secret = ov.querySelector("#stuSecret").value.trim();
+      if (!name) return msg(m, "اكتب اسم الطالب.");
+      if (!nid) return msg(m, "اكتب رقم الهوية / البطاقة.");
+      if (!/^[0-9]{6}$/.test(secret)) return msg(m, "الرمز السري لازم يكون 6 أرقام.");
+      msg(m, "جاري إنشاء الطالب…", true);
+      addStudent(name, nid, secret).then(function () {
+        msg(m, "تم إنشاء الطالب ✓ اديله رقم هويته والرمز السري عشان يدخل من «مسار للطالب».", true);
+        ov.querySelector("#stuName").value = ""; ov.querySelector("#stuNid").value = ""; ov.querySelector("#stuSecret").value = "";
+        renderStudents(ov);
+      }, function (e) { msg(m, friendly(e)); });
+    };
+    var bm = ov.querySelector("#stuBackupMsg");
+    ov.querySelector("#stuSearch").addEventListener("input", function () { renderStudents(ov); });
+    ov.querySelector("#stuBackup").onclick = function () {
+      msg(bm, "جاري تجهيز النسخة…", true);
+      backupStudents().then(function (rows) {
+        if (!rows.length) return msg(bm, "لا يوجد طلاب لعمل نسخة احتياطية لهم بعد.");
+        var data = { app: "masar", type: "students-backup", version: 1, exported_at: new Date().toISOString(), students: rows };
+        var blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+        var a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = "مسار - نسخة احتياطية للطلاب - " + new Date().toISOString().slice(0, 10) + ".json";
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+        msg(bm, "تم تنزيل النسخة الاحتياطية ✓ فيها " + rows.length + " طالب. احتفظ بالملف في مكان آمن.", true);
+      }, function (e) { msg(bm, friendly(e)); });
+    };
+    var fileInp = ov.querySelector("#stuRestoreFile");
+    ov.querySelector("#stuRestore").onclick = function () { fileInp.click(); };
+    fileInp.onchange = function () {
+      var f = fileInp.files && fileInp.files[0]; fileInp.value = "";
+      if (!f) return;
+      msg(bm, "جاري استرجاع النسخة…", true);
+      f.text().then(function (t) {
+        var data = JSON.parse(t);
+        var rows = Array.isArray(data) ? data : data.students;
+        if (!Array.isArray(rows) || !rows.length) throw new Error("bad_backup");
+        return restoreStudents(rows);
+      }).then(function (r) {
+        msg(bm, "تم الاسترجاع ✓ " + r.done + " طالب" + (r.skipped ? "، واتخطى " + r.skipped + " (بيانات ناقصة أو رقم هوية لشيخ تاني)" : "") + ".", true);
+        renderStudents(ov);
+      }, function () { msg(bm, "الملف ده مش نسخة احتياطية صحيحة لطلاب مسار."); });
+    };
+    renderStudents(ov);
+  }
+  function renderStudents(ov) {
+    var list = ov.querySelector("#stuList"), note = ov.querySelector("#stuServerNote");
+    list.innerHTML = '<p class="stu-note">جاري تحميل الطلاب…</p>';
+    listStudents().then(function (allStudents) {
+      if (note) note.textContent = serverReady ? "متصل بالسيرفر: طلابك محفوظين على حسابك وكل شيخ يشوف طلابه بس."
+        : "وضع تجريبي محلي على هذا الجهاز لحد ما يتفعّل جدول الطلاب على السيرفر.";
+      var qEl = ov.querySelector("#stuSearch"), q = qEl ? qEl.value.trim() : "";
+      var students = q ? allStudents.filter(function (st) {
+        return String(st.name || "").indexOf(q) !== -1 || String(st.national_id || "").indexOf(q) !== -1;
+      }) : allStudents;
+      if (!allStudents.length) { list.innerHTML = '<div class="stu-card stu-note">لا يوجد طلاب بعد. أنشئ أول طالب من فوق.</div>'; return; }
+      if (!students.length) { list.innerHTML = '<div class="stu-card stu-note">مفيش طالب بالاسم أو رقم الهوية ده.</div>'; return; }
+      list.innerHTML = students.map(function (st, i) {
+        var scheds = (st.schedules || []).map(function (sc, j) {
+          return '<div class="stu-sched"><b>' + esc(sc.title || "جدول") + '</b> <span class="stu-note">' + esc(sc.at || "") + '</span>' +
+            '<div class="stu-row" style="margin-top:6px">' +
+            '<button type="button" class="btn btn-primary" data-act="view-sched" data-i="' + i + '" data-j="' + j + '">عرض الجدول</button>' +
+            '<button type="button" class="btn btn-outline" data-act="edit-sched" data-i="' + i + '" data-j="' + j + '">تعديل جدوله</button>' +
+            '<button type="button" class="btn btn-outline" data-act="del-sched" data-i="' + i + '" data-j="' + j + '">حذف الجدول</button></div>' +
+            '<div style="margin-top:8px">' + evalCardsHtml(sc) + '</div>' +
+            visTogglesHtml(sc, "stuList" + i + "-" + j) + '</div>';
+        }).join("");
+        var opts = projects().map(function (p, k) { return '<option value="' + k + '">' + esc(p.title || "مشروع") + "</option>"; }).join("");
+        return '<div class="stu-card"><b>' + esc(st.name) + '</b> <span class="stu-note" dir="ltr">' + esc(st.national_id) + '</span>' +
+          (scheds || '<p class="stu-note">لسه ما اتبعتش له جدول.</p>') +
+          '<select id="stuProj' + i + '">' + (opts || '<option value="">لا توجد جداول محفوظة</option>') + "</select>" +
+          '<div class="stu-row">' +
+          '<button type="button" class="btn btn-primary" data-act="send" data-i="' + i + '">إرسال جدول محفوظ</button>' +
+          '<button type="button" class="btn btn-outline" data-act="new" data-i="' + i + '">إضافة جدول جديد</button>' +
+          '<button type="button" class="btn btn-outline" data-act="change-secret" data-i="' + i + '">تغيير الرمز السري</button>' +
+          '<button type="button" class="btn btn-outline" data-act="del" data-i="' + i + '">حذف الطالب</button></div>' +
+          '<div id="stuSecretBox' + i + '" style="display:none;margin-top:8px">' +
+          '<input id="stuNewSecret' + i + '" placeholder="رمز سري جديد 6 أرقام" inputmode="numeric" maxlength="6" dir="ltr" style="text-align:left">' +
+          '<div class="stu-row"><button type="button" class="btn btn-primary" data-act="save-secret" data-i="' + i + '">حفظ الرمز الجديد</button></div>' +
+          '<p class="stu-note">لو الطالب نسي رمزه، حط رمز جديد هنا واديهوله. القديم ما عادش هيشتغل.</p></div>' +
+          '<div class="stu-msg" id="stuMsg' + i + '"></div></div>';
+      }).join("");
+      list.querySelectorAll("[data-act]").forEach(function (b) {
+        b.onclick = function () { studentAction(ov, students, b); };
+      });
+      students.forEach(function (st, i) {
+        (st.schedules || []).forEach(function (sc, j) { bindVisToggles(list, st, j, "stuList" + i + "-" + j, null); });
+      });
+    }, function (e) { list.innerHTML = '<div class="stu-card stu-msg stu-err">' + esc(friendly(e)) + "</div>"; });
+  }
+  function studentAction(ov, students, b) {
+    var st = students[+b.dataset.i], act = b.dataset.act;
+    var m = ov.querySelector("#stuMsg" + b.dataset.i);
+    if (act === "send") {
+      var sel = ov.querySelector("#stuProj" + b.dataset.i), p = projects()[+sel.value];
+      if (!p) return msg(m, "احفظ جدولًا الأول من الرئيسية وبعدين ابعته.");
+      var sendData = JSON.parse(JSON.stringify(p.data || {}));
+      var sendAjza = sendData.ajzaReview || p.multitrack || null;
+      var mtApi = window.__masarMultitrack;
+      if (!(mtApi && mtApi.hasPlan && mtApi.hasPlan(sendAjza)) && mtApi && mtApi.snapshotIfPlan) {
+        /* الشيخ فعّل مراجعة الأجزاء على الجهاز: تتبعت مع الجدول ما تضيعش */
+        var snap = mtApi.snapshotIfPlan();
+        if (snap) sendAjza = snap;
+      }
+      if (sendAjza) { sendData.ajzaReview = JSON.parse(JSON.stringify(sendAjza)); }
+      var schedules = (st.schedules || []).concat([{ id: "sc" + Date.now(), title: p.title, kind: p.kind || "classic", data: sendData, multitrack: sendAjza ? JSON.parse(JSON.stringify(sendAjza)) : null, showMain: true, showAjza: true, at: new Date().toISOString().slice(0, 10) }]);
+      msg(m, "جاري الإرسال…", true);
+      setSchedules(st, schedules).then(function () { renderStudents(ov); }, function (e) { msg(m, friendly(e)); });
+    } else if (act === "change-secret") {
+      var box = ov.querySelector("#stuSecretBox" + b.dataset.i);
+      if (box) {
+        box.style.display = box.style.display === "none" ? "" : "none";
+        if (box.style.display !== "none") { var inp = box.querySelector("input"); if (inp) inp.focus(); }
+      }
+    } else if (act === "save-secret") {
+      var secretInp = ov.querySelector("#stuNewSecret" + b.dataset.i);
+      var newSecret = secretInp ? secretInp.value.trim() : "";
+      if (!/^[0-9]{6}$/.test(newSecret)) return msg(m, "الرمز السري الجديد لازم يكون 6 أرقام.");
+      msg(m, "جاري تغيير الرمز…", true);
+      changeStudentSecret(st, newSecret).then(function () {
+        if (secretInp) secretInp.value = "";
+        var box2 = ov.querySelector("#stuSecretBox" + b.dataset.i); if (box2) box2.style.display = "none";
+        msg(m, "تم تغيير الرمز السري ✓ ادي " + st.name + " الرمز الجديد، والقديم ما عادش يشتغل.", true);
+      }, function (e) { msg(m, friendly(e)); });
+    } else if (act === "new") {
+      closeOverlay();
+      var nb = document.getElementById("btnNewProj"); if (nb) nb.click();
+      if (window.showToast) showToast("اعمل جدول " + st.name + " واحفظه، وبعدين ابعته من «طلابي»");
+    } else if (act === "del") {
+      if (!b.dataset.sure) { b.dataset.sure = "1"; b.textContent = "تأكيد حذف الطالب؟"; return; }
+      deleteStudent(st).then(function () { renderStudents(ov); }, function (e) { msg(m, friendly(e)); });
+    } else if (act === "del-sched") {
+      if (!b.dataset.sure) { b.dataset.sure = "1"; b.textContent = "تأكيد حذف الجدول؟"; return; }
+      var schedules2 = (st.schedules || []).filter(function (_, j) { return j !== +b.dataset.j; });
+      setSchedules(st, schedules2).then(function () { renderStudents(ov); }, function (e) { msg(m, friendly(e)); });
+    } else if (act === "view-sched") {
+      var scv = (st.schedules || [])[+b.dataset.j]; if (!scv) return;
+      document.body.classList.remove("student-readonly");
+      var copyId = "teacher-view-" + st.id + "-" + (scv.id || b.dataset.j);
+      teacherView = { student: st, index: +b.dataset.j, copyId: copyId };
+      document.body.classList.add("teacher-viewing-student");
+      openScheduleCopy({ id: copyId, title: scv.title, status: "active", kind: "classic", createdAt: scv.at, data: withAjza(scv), multitrack: scv.multitrack ? JSON.parse(JSON.stringify(scv.multitrack)) : null });
+      var subT = document.getElementById("hdrSub"); if (subT) subT.textContent = "";
+      ensureBothTables(st, scv, "view");
+      scheduleHead(st, scv, "view");
+      teacherBar(st);
+      window.scrollTo(0, 0);
+    } else if (act === "edit-sched") {
+      var sc = (st.schedules || [])[+b.dataset.j]; if (!sc) return;
+      document.body.classList.remove("student-readonly");
+      var editId = "teacher-edit-" + st.id + "-" + (sc.id || b.dataset.j);
+      teacherView = { student: st, index: +b.dataset.j, copyId: editId };
+      document.body.classList.add("teacher-viewing-student", "teacher-editing-student");
+      openScheduleCopy({ id: editId, title: sc.title, status: "active", kind: "classic", createdAt: sc.at, data: withAjza(sc), multitrack: sc.multitrack ? JSON.parse(JSON.stringify(sc.multitrack)) : null });
+      /* صفحة التعديل: الإعدادات ظاهرة، وجدول الحفظ وجدول الأجزاء تحت بعض في نفس الصفحة */
+      document.body.classList.remove("sheet-first");
+      document.body.classList.add("settings-open");
+      ensureBothTables(st, sc, "edit");
+      scheduleHead(st, sc, "edit");
+      teacherBar(st);
+      window.scrollTo(0, 0);
+    }
+  }
+
+  /* ----- الطالب ----- */
+  var studentCreds = null;
+  function studentScreen() {
+    var ov = openOverlay(head("دخول الطالب", true) +
+      '<div class="stu-card"><b>ادخل برقم هويتك والرمز السري</b>' +
+      '<input id="stuLoginNid" placeholder="رقم الهوية / البطاقة" inputmode="numeric" dir="ltr" style="text-align:left">' +
+      '<input id="stuLoginSecret" placeholder="الرمز السري 6 أرقام" inputmode="numeric" maxlength="6" type="password" dir="ltr" style="text-align:left">' +
+      '<div class="stu-row"><button type="button" class="btn btn-primary" id="stuLogin">دخول</button></div>' +
+      '<div class="stu-msg" id="stuLoginMsg"></div>' +
+      '<p class="stu-note">نسيت الرمز السري؟ كلم الشيخ وهو يغيّره لك من عنده.</p></div>');
+    var m = ov.querySelector("#stuLoginMsg");
+    ov.querySelector("#stuLogin").onclick = function () {
+      var nid = ov.querySelector("#stuLoginNid").value.trim(), secret = ov.querySelector("#stuLoginSecret").value.trim();
+      if (!nid) return msg(m, "اكتب رقم الهوية / البطاقة.");
+      if (!/^[0-9]{6}$/.test(secret)) return msg(m, "الرمز السري 6 أرقام.");
+      msg(m, "جاري الدخول…", true);
+      studentLogin(nid, secret).then(function (st) {
+        purgeStudentLocal();
+        studentCreds = { nid: nid, secret: secret };
+        save(STUKEY, studentCreds); /* الدخول يفضل محفوظ على الجهاز لحد ما يعمل خروج بنفسه */
+        studentHome(st);
+      }, function (e) { msg(m, friendly(e)); });
+    };
+  }
+  /* ----- أقسام الطالب: خطتي / الدرس الوقتي / الدرس اللي فات / مدى التزامي / المصحف / حسابي ----- */
+  var studentSection = "plan";
+  var WEEKDAYS_AR = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
+  function isoOf(dt) { return dt.getFullYear() + "-" + String(dt.getMonth() + 1).padStart(2, "0") + "-" + String(dt.getDate()).padStart(2, "0"); }
+  function schoolDays(startIso, count) {
+    var out = [], p = String(startIso || "").split("-").map(Number);
+    var dt = (p.length === 3 && p[0]) ? new Date(p[0], p[1] - 1, p[2], 12) : new Date();
+    var guard = 0;
+    while (out.length < count && guard++ < 200) {
+      var wd = dt.getDay();
+      if (wd !== 5 && wd !== 6) out.push({ iso: isoOf(dt), dayName: WEEKDAYS_AR[wd] });
+      dt = new Date(dt.getTime() + 86400000);
+    }
+    return out;
+  }
+  /* تجهيز بيانات آخر جدول: صفوف الحفظ من نفس محرك الجدول، وخطة الأجزاء، والصح */
+  function primeStudentSchedule(st) {
+    var scheds = st.schedules || [];
+    if (!scheds.length) return null;
+    var sc = scheds[scheds.length - 1];
+    document.body.classList.add("student-readonly");
+    openScheduleCopy({ id: "student-view-" + st.national_id, title: sc.title, status: "active", kind: "classic", createdAt: sc.at, data: withAjza(sc), multitrack: sc.multitrack ? JSON.parse(JSON.stringify(sc.multitrack)) : null });
+    ensureBothTables(st, sc, "student");
+    var rows = (window.__masarSheetData && window.__masarSheetData.rows) || [];
+    var data = withAjza(sc);
+    var days = schoolDays(data.inCalDate || sc.at || isoOf(new Date()), Math.max(rows.length, 20));
+    var ajzaPlan = (window.__masarMultitrack && window.__masarMultitrack.plan) ? window.__masarMultitrack.plan() : [];
+    var ajzaState = (window.__masarMultitrack && window.__masarMultitrack.state) ? window.__masarMultitrack.state() : { marks: {}, ratings: {} };
+    return { sc: sc, data: data, rows: rows, days: days, ajzaPlan: ajzaPlan, ajzaState: ajzaState,
+             checks: (data.marks && data.marks.checks) || {}, evals: (data.marks && data.marks.evals) || {} };
+  }
+  function lessonAt(P, idx) {
+    if (!P || idx < 0 || idx >= P.rows.length) return null;
+    var r = P.rows[idx], d = P.days[idx] || {}, ck = P.checks[idx] || {};
+    var parts = [];
+    if (r.newText && r.newText !== "—") parts.push({ label: "الحفظ", text: r.newText, done: !!ck.new });
+    if (r.minorText && r.minorText !== "—") parts.push({ label: "المراجعة الصغرى", text: r.minorText, done: !!ck.minor });
+    if (r.majorText && r.majorText !== "—") parts.push({ label: "المراجعة الكبرى", text: r.majorText, done: !!ck.major });
+    var aj = P.ajzaPlan[idx];
+    if (aj && aj.items) aj.items.forEach(function (it) {
+      parts.push({ label: "مراجعة الأجزاء", text: it.type + ": " + it.range + " (" + it.pages + ")",
+                   done: !!(P.ajzaState.marks && P.ajzaState.marks[(idx + 1) + "-" + it.id]) });
+    });
+    return { idx: idx, dayName: r.dayName || d.dayName || "", dateLabel: r.dateLabel || "", iso: d.iso || "",
+             parts: parts, eval: P.evals[idx] || "",
+             ajzaEval: (P.ajzaState.ratings && (P.ajzaState.ratings[(idx + 1) + "-eval"] || P.ajzaState.ratings[idx + 1])) || "" };
+  }
+  function lessonCardHtml(title, L, emptyText) {
+    if (!L) return '<div class="stu-card"><b>' + esc(title) + '</b><p class="stu-note">' + esc(emptyText) + '</p></div>';
+    var rows = L.parts.map(function (pt) {
+      return '<div class="stu-lesson-row"><b>' + esc(pt.label) + '</b><span>' + esc(pt.text) + '</span>' +
+        '<span class="stu-check' + (pt.done ? "" : " no") + '">' + (pt.done ? "✓" : "لسه") + '</span></div>';
+    }).join("");
+    var ev = L.eval || L.ajzaEval;
+    return '<div class="stu-card"><b>' + esc(title) + '</b>' +
+      '<p class="stu-note">' + esc(L.dayName) + (L.dateLabel ? " — " + esc(L.dateLabel) : "") + '</p>' +
+      (rows || '<p class="stu-note">لا يوجد درس في هذا اليوم.</p>') +
+      (ev ? '<div class="stu-lesson-row"><b>التقييم</b><span>' + esc(ev) + '</span></div>' : "") + '</div>';
+  }
+  function commitment(P) {
+    var today = isoOf(new Date()), done = 0, total = 0;
+    if (!P) return { done: 0, total: 0, pct: 0 };
+    P.rows.forEach(function (r, idx) {
+      if (!P.days[idx] || P.days[idx].iso >= today) return;
+      var L = lessonAt(P, idx);
+      L.parts.forEach(function (pt) { total++; if (pt.done) done++; });
+    });
+    return { done: done, total: total, pct: total ? Math.round(done * 100 / total) : 0 };
+  }
+  var EVAL_SCORE = { "ممتاز": 4, "جيد جدًا": 3, "جيد": 2, "يُعاد": 1 };
+  function evalLabel(avg) {
+    if (!avg) return "";
+    return avg >= 3.5 ? "ممتاز" : avg >= 2.5 ? "جيد جدًا" : avg >= 1.5 ? "جيد" : "يُعاد";
+  }
+  /* التقييم الأسبوعي والشهري: نسبة الصح + متوسط تقييم الشيخ، من بيانات الجدول نفسه */
+  function periodEval(sc, fromIdx, toIdx) {
+    var data = withAjza(sc), marks = data.marks || {}, checks = marks.checks || {}, evals = marks.evals || {};
+    var aj = data.ajzaReview || {}, ajMarks = aj.marks || {}, ajRatings = aj.ratings || {};
+    var kinds = [];
+    if (data.showNew !== false && +data.newQty > 0) kinds.push("new");
+    if (data.showMinor && +data.minorQty > 0) kinds.push("minor");
+    if (data.showMajor && +data.majorQty > 0) kinds.push("major");
+    if (!kinds.length) kinds = ["new"];
+    var ajTracks = (aj.tracks || []).filter(function (t) { return t.enabled !== false && t.type && t.days; });
+    var done = 0, total = 0, score = 0, scoreN = 0;
+    for (var i = fromIdx; i <= toIdx; i++) {
+      kinds.forEach(function (k) { total++; if (checks[i] && checks[i][k]) done++; });
+      ajTracks.forEach(function (t) {
+        if (i + 1 <= +t.days) { total++; if (ajMarks[(i + 1) + "-" + t.id]) done++; }
+      });
+      if (EVAL_SCORE[evals[i]]) { score += EVAL_SCORE[evals[i]]; scoreN++; }
+      var ar = ajRatings[(i + 1) + "-eval"] || ajRatings[i + 1];
+      if (EVAL_SCORE[ar]) { score += EVAL_SCORE[ar]; scoreN++; }
+    }
+    return { done: done, total: total, pct: total ? Math.round(done * 100 / total) : 0,
+             label: scoreN ? evalLabel(score / scoreN) : "" };
+  }
+  function weeklyMonthly(sc) {
+    var data = withAjza(sc);
+    var days = schoolDays(data.inCalDate || sc.at || isoOf(new Date()), 20);
+    var today = isoOf(new Date()), lastIdx = -1;
+    days.forEach(function (d, i) { if (d.iso <= today) lastIdx = i; });
+    if (lastIdx < 0) lastIdx = 0;
+    var weekStart = Math.floor(lastIdx / 5) * 5;
+    return { week: periodEval(sc, weekStart, Math.min(weekStart + 4, 19)),
+             month: periodEval(sc, 0, 19), weekNo: Math.floor(lastIdx / 5) + 1 };
+  }
+  function evalCardsHtml(sc) {
+    if (!sc) return "";
+    var wm = weeklyMonthly(sc);
+    function card(title, e) {
+      return '<div><b>' + title + '</b><div class="stu-eval-pct">' + e.pct + '٪</div>' +
+        '<div class="stu-note">أنجز ' + e.done + ' من ' + e.total + (e.label ? ' — التقييم: <b>' + esc(e.label) + '</b>' : '') + '</div></div>';
+    }
+    return '<div class="stu-eval-grid">' + card("التقييم الأسبوعي", wm.week) + card("التقييم الشهري", wm.month) + '</div>';
+  }
+  function showStudentNav(st, active) {
+    studentSection = active || studentSection;
+    var nav = document.getElementById("stuBottomNav");
+    if (!nav) {
+      nav = document.createElement("nav"); nav.id = "stuBottomNav";
+      nav.innerHTML =
+        '<button type="button" data-sec="plan"><span class="stu-nav-ic">🗂️</span><span>خطتي</span></button>' +
+        '<button type="button" data-sec="today"><span class="stu-nav-ic">📖</span><span>الوقتي</span></button>' +
+        '<button type="button" data-sec="prev"><span class="stu-nav-ic">↩️</span><span>اللي فات</span></button>' +
+        '<button type="button" data-sec="commit"><span class="stu-nav-ic">🎯</span><span>التزامي</span></button>' +
+        '<button type="button" data-sec="mushaf"><span class="stu-nav-ic">🕌</span><span>المصحف</span></button>' +
+        '<button type="button" data-sec="account"><span class="stu-nav-ic">👤</span><span>حسابي</span></button>';
+      document.body.appendChild(nav);
+      nav.querySelectorAll("[data-sec]").forEach(function (b) {
+        b.onclick = function () { if (currentStudent) studentSectionScreen(currentStudent, b.dataset.sec); };
+      });
+    }
+    nav.style.display = "";
+    nav.querySelectorAll("[data-sec]").forEach(function (b) { b.classList.toggle("on", b.dataset.sec === studentSection); });
+  }
+  function hideStudentNav() {
+    var nav = document.getElementById("stuBottomNav"); if (nav) nav.style.display = "none";
+    document.body.classList.remove("student-mushaf");
+  }
+  function studentSectionScreen(st, sec) {
+    currentStudent = st;
+    var bar = document.getElementById("stuStudentBar"); if (bar) bar.remove();
+    if (sec === "mushaf") {
+      closeOverlay(); clearScheduleHead();
+      document.body.classList.remove("student-readonly");
+      document.body.classList.add("student-mushaf");
+      showStudentNav(st, "mushaf");
+      var ttl = document.getElementById("hdrTitle"); if (ttl) ttl.textContent = "المصحف";
+      var sub = document.getElementById("hdrSub"); if (sub) sub.textContent = "مصحف المدينة ١٤٤١ هـ";
+      if (typeof go === "function") go("mushaf");
+      return;
+    }
+    document.body.classList.remove("student-mushaf");
+    if (sec === "plan") return studentHome(st);
+    if (sec === "account") return studentSettings(st);
+    var P = primeStudentSchedule(st);
+    var today = isoOf(new Date());
+    var todayIdx = -1, prevIdx = -1, nextIdx = -1;
+    if (P) P.days.forEach(function (d, i) {
+      if (i >= P.rows.length) return;
+      if (d.iso === today) todayIdx = i;
+      if (d.iso < today) prevIdx = i;
+      if (d.iso > today && nextIdx === -1) nextIdx = i;
+    });
+    var html = "";
+    if (sec === "today") {
+      html = head("الدرس الوقتي", true) +
+        (todayIdx >= 0 ? lessonCardHtml("درس النهاردة", lessonAt(P, todayIdx), "")
+          : lessonCardHtml("الدرس الجاي", lessonAt(P, nextIdx), "لسه الشيخ ما بعتش جدول، أو الخطة خلصت."));
+    } else if (sec === "prev") {
+      html = head("الدرس اللي فات", true) +
+        lessonCardHtml("آخر درس فات", lessonAt(P, prevIdx), "لسه مفيش درس فات في خطتك.");
+    } else if (sec === "commit") {
+      var c = commitment(P);
+      html = head("مدى التزامي بالخطة", true) +
+        '<div class="stu-card"><div class="stu-big-pct">' + c.pct + '٪</div>' +
+        '<div class="stu-progress"><i style="width:' + c.pct + '%"></i></div>' +
+        '<p class="stu-note" style="text-align:center">' +
+        (c.total ? ("أنجزت " + c.done + " من " + c.total + " في اللي فات من خطتك")
+                 : "لسه مفيش أيام فاتت في خطتك عشان نحسب التزامك.") + '</p></div>' +
+        (P ? '<div class="stu-card">' + evalCardsHtml(P.sc) + '</div>' : "") +
+        lessonCardHtml("الدرس اللي فات", lessonAt(P, prevIdx), "لسه مفيش درس فات في خطتك.");
+    }
+    openOverlay(html);
+    showStudentNav(st, sec);
+  }
+  function studentHome(st) {
+    currentStudent = st; window.__masarCurrentStudent = st; document.dispatchEvent(new CustomEvent("masar:student", { detail: st })); document.body.classList.remove("student-mushaf");
+    var scheds = st.schedules || [];
+    if (scheds.length) { viewSchedule(st, scheds[scheds.length - 1]); return; }
+    var ov = openOverlay(head("خطتي — أهلًا " + st.name, true) +
+      '<div class="stu-card stu-note">لسه الشيخ ما بعتش جدول. دوس «تحديث» بعد شوية.</div>' +
+      '<div class="stu-row"><button type="button" class="btn btn-outline" id="stuRefresh">تحديث</button>' +
+      '<button type="button" class="btn btn-outline" id="stuSettings">الإعدادات</button>' +
+      '<button type="button" class="btn btn-outline" id="stuLogout">تسجيل خروج</button></div>' +
+      '<div class="stu-msg" id="stuHomeMsg"></div>');
+    ov.querySelector("#stuRefresh").onclick = function () {
+      var m = ov.querySelector("#stuHomeMsg"); msg(m, "جاري التحديث…", true);
+      studentLogin(studentCreds.nid, studentCreds.secret).then(studentHome, function (e) { msg(m, friendly(e)); });
+    };
+    ov.querySelector("#stuLogout").onclick = studentLogout;
+    ov.querySelector("#stuSettings").onclick = function () { studentSettings(st); };
+    showStudentNav(st, "plan");
+  }
+  function studentLogout() {
+    studentCreds = null; currentStudent = null; purgeStudentLocal();
+    try { localStorage.removeItem(STUKEY); } catch (e) {}
+    document.body.classList.remove("student-readonly"); clearScheduleHead(); hideStudentNav(); studentScreen();
+  }
+  /* تنبيه الطالب بدرس النهاردة مرة واحدة في اليوم، من الجدول المعروض نفسه */
+  function notifyStudentToday(st, sc) {
+    try {
+      var today = isoOf(new Date());
+      var key = "masar_stu_notify_" + today;
+      if (localStorage.getItem(key)) return;
+      var data = withAjza(sc);
+      var rows = (window.__masarSheetData && window.__masarSheetData.rows) || [];
+      var days = schoolDays(data.inCalDate || sc.at || today, Math.max(rows.length, 20));
+      var idx = -1;
+      days.forEach(function (d, i) { if (d.iso === today && i < rows.length) idx = i; });
+      if (idx < 0) return;
+      var ajPlan = (window.__masarMultitrack && window.__masarMultitrack.plan) ? window.__masarMultitrack.plan() : [];
+      var ajState = (window.__masarMultitrack && window.__masarMultitrack.state) ? window.__masarMultitrack.state() : { marks: {} };
+      var P = { rows: rows, days: days, ajzaPlan: ajPlan, ajzaState: ajState,
+                checks: (data.marks && data.marks.checks) || {}, evals: (data.marks && data.marks.evals) || {} };
+      var L = lessonAt(P, idx);
+      if (!L || !L.parts.length) return;
+      localStorage.setItem(key, "1");
+      var left = L.parts.filter(function (p) { return !p.done; });
+      if (!left.length) notify("أنجزت درس النهاردة ✓", L.parts.map(function (p) { return p.label + ": " + p.text; }).join("، "));
+      else notify("أنجز درس النهاردة", left.map(function (p) { return p.label + ": " + p.text; }).join("، "));
+    } catch (e) {}
+  }
+  var currentStudent = null;
+  function studentSettings(st) {
+    currentStudent = st;
+    var ov = openOverlay(head("حسابي", true) +
+      '<div class="stu-card"><b>الحساب</b>' +
+      '<div class="set-row" id="stuAcctTypeRow"><div class="set-label">نوع الحساب</div><span class="set-value"><b>حساب طالب</b></span></div>' +
+      '<p class="stu-note">الاسم: ' + esc(st.name) + '</p>' +
+      '<p class="stu-note">رقم الهوية / البطاقة: <span dir="ltr">' + esc(st.national_id) + '</span></p>' +
+      '<p class="stu-note">عدد جداولي: ' + ((st.schedules || []).length) + '</p>' +
+      '<p class="stu-note">رقم الإصدار: <b>1.2</b></p></div>' +
+      '<div class="stu-card"><b>الإعدادات</b>' +
+      '<div class="stu-row"><button type="button" class="btn btn-outline" id="stuInstructions">التعليمات</button>' +
+      '<button type="button" class="btn btn-outline" id="stuNotifyBtn2">تفعيل الإشعارات</button>' +
+      '<button type="button" class="btn btn-outline" id="stuRefresh2">تحديث</button>' +
+      '<button type="button" class="btn btn-outline" id="stuLogout2">تسجيل خروج</button></div></div>' +
+      '<div class="stu-msg" id="stuAcctMsg"></div>');
+    ov.querySelector("#stuRefresh2").onclick = function () {
+      var m = ov.querySelector("#stuAcctMsg"); msg(m, "جاري التحديث…", true);
+      studentLogin(studentCreds.nid, studentCreds.secret).then(function (st2) { currentStudent = st2; studentSettings(st2); },
+        function (e) { msg(m, friendly(e)); });
+    };
+    ov.querySelector("#stuInstructions").onclick = function () { if (window.__masarInstructions) window.__masarInstructions.open(); };
+    ov.querySelector("#stuNotifyBtn2").onclick = function () { enableNotifications(); };
+    ov.querySelector("#stuLogout2").onclick = studentLogout;
+    showStudentNav(st, "account");
+  }
+  function studentBar(st, sc) {
+    var old = document.getElementById("stuStudentBar"); if (old) old.remove();
+    var bar = document.createElement("div");
+    bar.className = "stu-teacher-bar"; bar.id = "stuStudentBar";
+    bar.innerHTML = "<span>" + esc((sc && sc.title) || "جدول الحفظ والمراجعة") + "</span>" +
+      '<button type="button" class="btn btn-light" id="stuStudentRefresh">تحديث</button>';
+    document.body.appendChild(bar);
+    bar.querySelector("#stuStudentRefresh").onclick = function () {
+      if (studentCreds) studentLogin(studentCreds.nid, studentCreds.secret).then(studentHome, function () { studentHome(st); });
+      else studentHome(st);
+    };
+  }
+  function viewSchedule(st, sc) {
+    if (!sc) return;
+    teacherView = null;
+    document.body.classList.add("student-readonly");
+    currentStudent = st; window.__masarCurrentStudent = st; document.dispatchEvent(new CustomEvent("masar:student", { detail: st }));
+    openScheduleCopy({ id: "student-view-" + st.national_id, title: sc.title, status: "active", kind: "classic", createdAt: sc.at, data: withAjza(sc), multitrack: sc.multitrack ? JSON.parse(JSON.stringify(sc.multitrack)) : null });
+    var ttl = document.getElementById("hdrTitle"); if (ttl) ttl.textContent = "جدول الحفظ والمراجعة";
+    var sub = document.getElementById("hdrSub"); if (sub) sub.textContent = "";
+    var chip = document.getElementById("acctChip"); if (chip) chip.style.display = "none";
+    ensureBothTables(st, sc, "student");
+    scheduleHead(st, sc, "student");
+    studentBar(st, sc);
+    showStudentNav(st, "plan");
+    window.scrollTo(0, 0);
+    notifyStudentToday(st, sc);
+  }
+
+  /* ----- أزرار الدخول في الرئيسية ----- */
+  function init() {
+    accountTypeRow();
+    if (IS_STUDENT) {
+      /* موقع الطالب منفصل خالص: لا رئيسية شيخ ولا أزرار شيخ، والرجوع/السحب يفضل جوه الطالب */
+      document.body.classList.add("student-app");
+      var title = document.getElementById("hdrTitle"); if (title) title.textContent = "مسار للطالب";
+      var sub2 = document.getElementById("hdrSub"); if (sub2) sub2.textContent = "جداولي — الإصدار 1.2";
+      try {
+        history.replaceState({ masarStudent: 1 }, "", location.href);
+        history.pushState({ masarStudent: 1 }, "", location.href);
+      } catch (e) {}
+      window.addEventListener("popstate", function () {
+        try { history.pushState({ masarStudent: 1 }, "", location.href); } catch (e) {}
+        var bar = document.getElementById("stuStudentBar");
+        if (document.body.classList.contains("student-mushaf") && currentStudent) { studentHome(currentStudent); }
+        else if (bar && currentStudent) { bar.remove(); clearScheduleHead(); studentHome(currentStudent); }
+        else if (!overlay) { if (currentStudent && studentCreds) studentHome(currentStudent); else studentScreen(); }
+      });
+      var savedStu = ls(STUKEY, null);
+      if (savedStu && savedStu.nid && savedStu.secret) {
+        studentCreds = savedStu;
+        var ovWait = openOverlay(head("دخول الطالب", true) + '<div class="stu-card"><div class="stu-msg stu-ok">جاري الدخول…</div></div>');
+        studentLogin(savedStu.nid, savedStu.secret).then(function (st) {
+          currentStudent = st; studentHome(st);
+        }, function () {
+          studentCreds = null; try { localStorage.removeItem(STUKEY); } catch (e) {}
+          studentScreen();
+          var mm = document.querySelector("#stuLoginMsg");
+          if (mm) msg(mm, "سجّل دخولك تاني برقم الهوية والرمز السري.");
+        });
+      } else studentScreen();
+      return;
+    }
+    var home = document.querySelector('[data-s="home"]');
+    if (!home || document.getElementById("stuEntry")) return;
+    var wrap = document.createElement("div");
+    wrap.id = "stuEntry"; wrap.className = "stu-row"; wrap.style.margin = "10px 0";
+    /* لا زر دخول طالب عند الشيخ: الطالب له موقعه المنفصل student.html */
+    wrap.innerHTML = '<button type="button" class="btn btn-primary" id="btnStudents">طلابي</button>';
+    var start = document.getElementById("btnNewProj");
+    if (start && start.nextSibling) home.insertBefore(wrap, start.nextSibling); else home.appendChild(wrap);
+    document.getElementById("btnStudents").onclick = teacherScreen;
+    var nav = document.getElementById("bottomNav");
+    if (nav && !document.getElementById("btnStudentsNav")) {
+      var nb = document.createElement("button");
+      nb.type = "button"; nb.id = "btnStudentsNav";
+      nb.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5"/><path d="M16 5.2a3.5 3.5 0 0 1 0 5.6M18.5 14.9c1.7.8 2.5 2.4 2.5 5.1"/></svg><span>طلابي</span>';
+      nb.onclick = teacherScreen;
+      nav.insertBefore(nb, nav.children[1] || null);
+    }
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
+  window.__masarStudents = { teacherScreen: teacherScreen, studentScreen: studentScreen, addStudent: addStudent, studentLogin: studentLogin, listStudents: listStudents, setSchedules: setSchedules, deleteStudent: deleteStudent, archiveStudent: archiveStudent, archivedLocalIds: archivedLocalIds, changeStudentSecret: changeStudentSecret, backupStudents: backupStudents, restoreStudents: restoreStudents, session: session, api: api, friendly: friendly, isStudent: IS_STUDENT };
+})();

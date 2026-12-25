@@ -59,6 +59,27 @@ if(window.A)window.print=function(){A.print()};
 
     // ===== Day checkmarks + evaluation (saved with the project) =====
     let dayMarks = {checks:{}, evals:{}};
+    let postponedDays = []; // أيام غياب مؤجلة (0..19) — تُحفظ مع المشروع وتتزامن معه
+    window.__masarPostpone = {
+      list: function(){ return postponedDays.slice(); },
+      add: function(day){
+        day = +day; if(!(day>=0&&day<=19)||postponedDays.includes(day)) return false;
+        for(let d=19;d>=day;d--){ if(dayMarks.checks[d]) dayMarks.checks[d+1]=dayMarks.checks[d]; else delete dayMarks.checks[d+1];
+          if(dayMarks.evals[d]) dayMarks.evals[d+1]=dayMarks.evals[d]; else delete dayMarks.evals[d+1]; }
+        delete dayMarks.checks[day]; delete dayMarks.evals[day];
+        postponedDays.push(day); postponedDays.sort((a,b)=>a-b);
+        renderSheet(); try{ persistMarks(); }catch(e){}
+        return true;
+      },
+      remove: function(day){
+        day = +day; const i=postponedDays.indexOf(day); if(i<0) return false;
+        for(let d=day;d<=19;d++){ if(dayMarks.checks[d+1]) dayMarks.checks[d]=dayMarks.checks[d+1]; else delete dayMarks.checks[d];
+          if(dayMarks.evals[d+1]) dayMarks.evals[d]=dayMarks.evals[d+1]; else delete dayMarks.evals[d]; }
+        postponedDays.splice(i,1);
+        renderSheet(); try{ persistMarks(); }catch(e){}
+        return true;
+      }
+    };
     const EVAL_OPTS = ["", "ممتاز", "جيد جدًا", "جيد", "يُعاد"];
     function chkHtml(day, kind){
       const on = !!(dayMarks.checks[day] && dayMarks.checks[day][kind]);
@@ -420,7 +441,7 @@ if(window.A)window.print=function(){A.print()};
       // so experimental layouts never re-parse (and mangle) DOM text.
       window.__masarSheetData = {
         blank: false,
-        rows: rows.map(r => ({dayName:r.dayName, dateLabel:r.dateLabel, newText:r.newText, minorText:r.minorText, majorText:r.majorText})),
+        rows: rows.map(r => ({dayName:r.dayName, dateLabel:r.dateLabel, newText:r.newText, minorText:r.minorText, majorText:r.majorText, postponed:!!r.postponed})),
         meta: {student, teacher, project:projectName, halaqah, complex,
                from:"من " + firstDay.fullLabel, to:"إلى " + lastDay.fullLabel}
       };
@@ -472,8 +493,8 @@ if(window.A)window.print=function(){A.print()};
       const weeksHtml = [0, 1, 2, 3].map(w => {
         const header = `<tr class="week-row"><td colspan="${totalColspan}">الأسبوع ${toArabicDigits(w + 1)}</td></tr>`;
         const wRows = rows.slice(w * 5, w * 5 + 5).map((r, di) => { const day = w * 5 + di; return `
-          <tr>
-            <td class="col-day" style="width:${dayW};">${r.dayName}</td>
+          <tr${r.postponed ? ' class="row-postponed"' : ""}>
+            <td class="col-day" style="width:${dayW};">${r.dayName}${r.postponed ? '<span class="postponed-badge">غياب — مؤجل</span>' : ""}</td>
             <td class="col-date" dir="ltr" style="width:${dateW};">${r.dateLabel}</td>
             ${showNew ? `<td class="col-new" style="width:${flexShare}%;"><div class="cell-flex"><span class="cell-text">${r.newText}</span>${chkHtml(day, "new")}</div></td>` : ""}
             <td class="col-eval" style="width:${evalW};">${evalHtml(day)}</td>
@@ -578,7 +599,7 @@ if(window.A)window.print=function(){A.print()};
             ${weeksHtml}
           </tbody>
         </table>
-
+        ${(window.__masarPostponedOverflow && window.__masarPostponedOverflow.length) ? `<div class="postponed-note">بسبب التأجيل يُرحَّل للجدول التالي: ${window.__masarPostponedOverflow.map(r => [r.newText, r.minorText, r.majorText].filter(x => x && x !== "—").join(" • ")).join(" | ")}</div>` : ""}
         <footer class="hadith-footer">
           <div class="hadith-text">«خيركم من تعلم القرآن وعلمه» رواه البخاري</div>
         </footer>
@@ -882,7 +903,12 @@ if(window.A)window.print=function(){A.print()};
         `;
       }
       updateMushafLastBanner();
+      try { localStorage.setItem(MUSHAF_STATE_KEY, String(p)); } catch (e) {}
+      window.__masarMushafCurrent = p;
+      try { window.dispatchEvent(new CustomEvent("masar:mushaf-page", {detail:{page:p}})); } catch (e) {}
     }
+    window.__masarShowMushafPage = showMushafPage;
+    window.__masarMushafCurrent = mushafCurrentPage;
 
     function normAr(s) {
       return String(s || "")
@@ -998,7 +1024,8 @@ if(window.A)window.print=function(){A.print()};
         const fonts=[...new Set([d.font,"QCF4_QBSML",...d.lines.flatMap(l=>l.words.map(w=>w.font))].filter(Boolean))];
         await Promise.all(fonts.map(qFont));
         if(p!==mushafCurrentPage)return;
-        v.innerHTML=d.lines.map(l=>'<div class="ml'+(l.words.length<2?' c':'')+'">'+l.words.map(w=>'<span style="font-family:'+w.font+'" aria-label="'+escAttr(w.text)+'">'+(w.char||w.text)+'</span>').join("")+"</div>").join("");
+        v.innerHTML=d.lines.map(l=>'<div class="ml'+(l.words.length<2?' c':'')+'">'+l.words.map(w=>'<span class="mw"'+(w.verse_key?' data-vk="'+escAttr(w.verse_key)+'"':'')+' style="font-family:'+w.font+'" aria-label="'+escAttr(w.text)+'">'+(w.char||w.text)+'</span>').join("")+"</div>").join("");
+        try { window.dispatchEvent(new CustomEvent("masar:mushaf-drawn", {detail:{page:p}})); } catch (e) {}
         // Preload neighbour page fonts in the background.
         [p-1,p+1].forEach(q=>{ if(q<1||q>604)return;
           fetch("db/pages/"+String(q).padStart(3,"0")+".json").then(r=>r.ok?r.json():null)
@@ -1040,8 +1067,7 @@ if(window.A)window.print=function(){A.print()};
       const pN=pathPages(_$("inDirection").value),i0=Math.max(0,pN.indexOf(o.startPage)),tot=Math.max(1,Math.round(o.newQty*20)),seq=pN.slice(i0,i0+tot);
       const mC=Math.max(1,Math.round(o.minorQty)),els=_$("minorMode").value==="else",pM=pathPages(_$("inDirMinor").value),m0=Math.max(0,pM.indexOf(+_$("inMinorStartPage").value||1));
       const pJ=pathPages(_$("inDirMajor").value),ia=pJ.indexOf(+_$("inMajorStartPage").value||1),ib=pJ.indexOf(+_$("inMajorEndPage").value||604),G=pJ.slice(Math.min(ia,ib),Math.max(ia,ib)+1),step=Math.max(1,Math.round(o.majorQty));
-      let pos=0;
-      const rows=days.map((hd,i)=>{
+      function contentFor(i){
         const ex=i*o.newQty,a=Math.floor(ex+1e-9),b=Math.max(a,Math.ceil((i+1)*o.newQty-1e-9)-1),has=a<seq.length;
         let nt="—",mt="—",jt="—";
         if(o.showNew&&has){const pA=seq[a],pB=seq[Math.min(b,seq.length-1)];
@@ -1049,10 +1075,19 @@ if(window.A)window.print=function(){A.print()};
         if(o.showMinor&&o.minorQty>0){
           if(els){const s=m0+i*mC,r=pM.slice(s,s+mC);if(r.length)mt=lab(r[0],r[r.length-1]);}
           else if(has){const e=i0+a,r=pN.slice(Math.max(0,e-mC),e);if(r.length)mt=lab(r[0],r[r.length-1]);}}
-        if(o.showMajor&&o.majorQty>0&&G.length){const r=G.slice(pos,pos+step);pos+=r.length;if(pos>=G.length)pos=0;jt=lab(r[0],r[r.length-1]);}
-        return {dayName:hd.dayName,dateLabel:hd.dateLabel,newText:nt,minorText:mt,majorText:jt};
+        if(o.showMajor&&o.majorQty>0&&G.length){let pos=0;for(let k=0;k<i;k++){pos+=Math.min(step,G.length-pos);if(pos>=G.length)pos=0;}
+          const r=G.slice(pos,pos+step);jt=lab(r[0],r[r.length-1]);}
+        return {newText:nt,minorText:mt,majorText:jt};
+      }
+      const P=(typeof postponedDays!=="undefined"?postponedDays:[]).filter(d=>d>=0&&d<days.length);
+      const rows=days.map((hd,i)=>{
+        if(P.includes(i)) return {dayName:hd.dayName,dateLabel:hd.dateLabel,newText:"غياب — الدرس مؤجل",minorText:"—",majorText:"—",postponed:true};
+        const eff=i-P.filter(d=>d<i).length;
+        return Object.assign({dayName:hd.dayName,dateLabel:hd.dateLabel},contentFor(eff));
       });
-      return {rows,trackerGroups:groupPagesBySurah(seq)};
+      const overflow=[]; for(let e=days.length-P.length;e<days.length;e++) overflow.push(contentFor(e));
+      window.__masarPostponedOverflow=P.length?overflow:[];
+      return {rows,trackerGroups:groupPagesBySurah(seq),overflow:window.__masarPostponedOverflow};
     }
 
     const _fr=formatRangeLabel; formatRangeLabel=(a,b)=>(a&&b)?_fr(a,b):"—";
@@ -1130,8 +1165,9 @@ if(window.A)window.print=function(){A.print()};
     secs.forEach(([c])=>_$(c).addEventListener("change",()=>{ syncSecs(); syncSectionInputs(); renderSheet(); }));
     const _rs=renderSheet; renderSheet=function(){ syncPickers(false);syncSecs();segSync();chipSync();updateNewEnd();majHintShow();updateMinorEnd();calSync(); return _rs.apply(this,arguments); };
     const FLD=["inDirMajor","inDirMinor","minorMode","inMinorStartPage","majMode","majEndMode","majPages","inCalMode","inCalDate","inCalAuto"],DEF={inDirMajor:"down",inDirMinor:"down",minorMode:"next",inMinorStartPage:"1",majMode:"ayah",majEndMode:"ayah",majPages:"20",inCalMode:"hijri",inCalDate:"",inCalAuto:"0"};
-    const _gd=getData; getData=function(){ const d=_gd(); FLD.forEach(f=>d[f]=_$(f).value); d.marks=JSON.parse(JSON.stringify(dayMarks)); return d; };
-    const _sd=setData; setData=function(d){ dayMarks=(d&&d.marks&&typeof d.marks==="object")?{checks:d.marks.checks||{},evals:d.marks.evals||{}}:{checks:{},evals:{}}; ensureOpt(_$("inMinorQty"),d.minorQty);ensureOpt(_$("inMajorQty"),d.majorQty); _sd(d); FLD.forEach(f=>_$(f).value=d[f]!=null?d[f]:DEF[f]); modes();segSync();chipSync();syncPickers(true); };
+    const _gd=getData; getData=function(){ const d=_gd(); FLD.forEach(f=>d[f]=_$(f).value); d.marks=JSON.parse(JSON.stringify(dayMarks)); d.postponed=postponedDays.slice(); return d; };
+    const _sd=setData; setData=function(d){ dayMarks=(d&&d.marks&&typeof d.marks==="object")?{checks:d.marks.checks||{},evals:d.marks.evals||{}}:{checks:{},evals:{}};
+      postponedDays=(d&&Array.isArray(d.postponed))?d.postponed.map(Number).filter(x=>x>=0&&x<=19):[]; ensureOpt(_$("inMinorQty"),d.minorQty);ensureOpt(_$("inMajorQty"),d.majorQty); _sd(d); FLD.forEach(f=>_$(f).value=d[f]!=null?d[f]:DEF[f]); modes();segSync();chipSync();syncPickers(true); };
     function renderEdSw(){ const w=_$("edSwatches"); w.innerHTML=MASAR_THEMES.map(t=>'<button type="button" class="swatch-btn '+(t.id===currentThemeId?"active":"")+'" data-theme="'+t.id+'"><span class="swatch-dot" style="background:linear-gradient(135deg,'+t.primary+' 65%,'+t.accent+' 65%)"></span><span>'+t.name+'</span></button>').join("");
       w.querySelectorAll("button").forEach(b=>b.onclick=()=>{applyThemeColors(b.dataset.theme,null);try{saveSettings()}catch(e){}});
       try{_$("edColor").value=customThemeHex}catch(e){} }

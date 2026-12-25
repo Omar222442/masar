@@ -1,0 +1,16 @@
+{
+  "name": "مسار للطالب — جداول الحفظ والمراجعة والمصحف",
+  "short_name": "مسار للطالب",
+  "description": "جداول حفظ ومراجعة للقرآن الكريم مع مصحف يعمل بدون إنترنت. التطبيق كاملًا صدقة عن جميع المسلمين.",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./student.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f7f1e1",
+  "theme_color": "#f7f1e1",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

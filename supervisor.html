@@ -1,0 +1,1203 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<script id="masar-isolation">window.MASAR_APP_MODE="supervisor";</script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f7f1e1">
+<meta name="description" content="مسار للمشرف — متابعة المجمعات والحلقات والمعلمين والطلاب برقم الهوية، قراءة وتقارير فقط.">
+<link rel="manifest" href="manifest-supervisor.webmanifest">
+<link rel="icon" type="image/png" sizes="64x64" href="favicon-64.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="application-name" content="مسار للمشرف">
+<title>مسار للمشرف | الإصدار 1.0</title>
+<link rel="stylesheet" href="fonts.css">
+<style>
+:root{--ivory:#faf5ea;--paper:#fffdf7;--brown:#5b3a1e;--brown2:#7a5228;--gold:#c19a3d;--gold2:#e8d5a3;--ink:#3a2a18;--muted:#8a755a;--line:#e7dcc4;--ok:#4d7c3a;--late:#a34a2a}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--ivory);color:var(--ink);font-family:'Noto Sans Arabic',sans-serif}
+h1,h2,h3{font-family:'Aref Ruqaa',serif;color:var(--brown);margin:0}
+button{font-family:inherit;cursor:pointer}
+input,select{font-family:inherit;font-size:16px;width:100%;padding:12px;border:1.5px solid var(--line);border-radius:12px;background:#fff;color:var(--ink)}
+label{display:block;font-size:14px;color:var(--brown2);margin:14px 0 6px;font-weight:600}
+#splash{position:fixed;inset:0;background:var(--ivory);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;z-index:50;transition:opacity .5s}
+#splash img{width:130px;height:130px;object-fit:contain}
+#splash h1{font-size:34px}
+.badge{display:inline-block;background:var(--gold2);color:var(--brown);border-radius:20px;padding:3px 14px;font-size:13px;font-weight:700}
+.wrap{max-width:640px;margin:0 auto;padding:18px 16px 110px}
+.top{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+.top img{width:44px;height:44px;object-fit:contain}
+.top h1{font-size:26px}
+.card{background:var(--paper);border:1.5px solid var(--line);border-radius:18px;padding:16px;margin:12px 0;box-shadow:0 2px 10px rgba(91,58,30,.06)}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:14px 0}
+.stat{background:var(--paper);border:1.5px solid var(--line);border-radius:16px;padding:12px 4px;text-align:center}
+.stat b{display:block;font-size:24px;color:var(--brown)}
+.stat span{font-size:12px;color:var(--muted)}
+.btn{background:var(--brown);color:#fff;border:none;border-radius:14px;padding:13px 20px;font-size:16px;font-weight:700;width:100%}
+.btn.gold{background:var(--gold);color:#fff}
+.btn.ghost{background:transparent;color:var(--brown);border:1.5px solid var(--gold)}
+.btn.small{width:auto;padding:8px 16px;font-size:14px}
+.btn.danger{background:transparent;color:var(--late);border:1.5px solid var(--late)}
+.btn[disabled]{opacity:.55}
+.row{display:flex;gap:10px}.row>*{flex:1}
+.tcard{cursor:pointer}
+.tcard h3{font-size:20px}
+.meta{color:var(--muted);font-size:14px;margin-top:2px;line-height:1.9}
+.bar{height:10px;background:var(--gold2);border-radius:6px;overflow:hidden;margin-top:10px}
+.bar i{display:block;height:100%;background:var(--gold)}
+.pills{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.pill{font-size:13px;border-radius:16px;padding:3px 12px;font-weight:700}
+.pill.ok{background:#e6efdd;color:var(--ok)}
+.pill.late{background:#f6e3da;color:var(--late)}
+.pill.mid{background:var(--gold2);color:var(--brown)}
+.empty{text-align:center;color:var(--muted);padding:34px 10px;line-height:2}
+nav{position:fixed;bottom:0;right:0;left:0;background:var(--paper);border-top:1.5px solid var(--line);display:flex;z-index:20}
+nav button{flex:1;background:none;border:none;padding:12px 0 14px;font-size:15px;color:var(--muted);font-weight:700}
+nav button.on{color:var(--brown);box-shadow:inset 0 3px 0 var(--gold)}
+.hidden{display:none!important}
+.srow{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.srow:last-child{border-bottom:none}
+.srow .nm{flex:1;font-weight:600}
+.msg{background:#f6e3da;color:var(--late);border-radius:12px;padding:10px 14px;margin:12px 0;font-size:14px;line-height:1.8}
+.msg.okmsg{background:#e6efdd;color:var(--ok)}
+.trialbar{background:var(--gold2);color:var(--brown);border-radius:12px;padding:10px 14px;margin:12px 0;font-size:14px;font-weight:600;line-height:1.8}
+.crumbs{font-size:13px;color:var(--muted);margin:8px 0}
+.crumbs b{color:var(--brown)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{border:1px solid var(--line);padding:8px;text-align:right}
+th{background:var(--gold2);color:var(--brown)}
+th.cx{background:var(--brown);color:#fff;font-size:15px}
+#sheet{background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:20px;margin:12px 0}
+#sheet .head{text-align:center;border-bottom:2px solid var(--gold);padding-bottom:10px;margin-bottom:12px}
+#sheet img{width:64px;height:64px;object-fit:contain}
+.lesson{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.lesson:last-child{border-bottom:none}
+.lesson .lb{flex:1;font-weight:600}
+.chk{width:38px;height:38px;border-radius:12px;border:1.5px solid var(--gold);background:#fff;color:var(--ok);font-size:20px;font-weight:700;flex:none}
+.chk.on{background:#e6efdd}
+.chk.static{cursor:default}
+.lesson select{width:auto;flex:none;padding:8px}
+@media print{body{background:#fff}nav,.noprint{display:none!important}.wrap{padding:0}#sheet{border:none}}
+
+body.contrast{--muted:#3a2a18;--line:#c19a3d;--ink:#1d1206}
+body.contrast .card{border-width:2px}
+
+</style>
+</head>
+<body>
+<div id="splash"><img src="logo.png" alt="أيقونة تطبيق مسار"><h1>مسار للمشرف</h1><span class="badge">الإصدار 1.0</span></div>
+<div class="wrap" id="app"></div>
+<nav id="nav" class="hidden"><button data-tab="home">الرئيسية</button><button data-tab="complexes">المجمعات</button><button data-tab="reports">التقارير</button><button data-tab="more">حسابي</button></nav>
+<script src="img/html2canvas.min.js"></script>
+<script>
+// إعدادات حسابات مسار (Supabase) — anon public key آمن للنشر مع RLS.
+window.MASAR_ACCOUNT_CONFIG = {
+  supabaseUrl: "https://vtowzwnmdessqfnwfabj.supabase.co",
+  supabaseAnonKey: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZ0b3d6d25tZGVzc3FmbndmYWJqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc3MDI3NzYsImV4cCI6MjExMzI3ODc3Nn0.00nP4SAuGYMGVZVv3E-wg7BVon8DvgwUin7zsDNDkZ4"
+};
+
+</script>
+<script>
+/* مسار — نواة ربط المنظومة برقم الهوية.
+   وضعان بنفس الواجهة والقواعد:
+   - server: Supabase (بعد تشغيل masar-server-id-link.sql مرة واحدة).
+   - trial : محاكاة محلية كاملة على هذا الجهاز بنفس قواعد العزل،
+             حتى يمكن اختبار التدفق كله قبل تفعيل الخادم.
+   الجلسة في sessionStorage لكل دور لوحده، وبيانات التجربة في
+   localStorage كأنها الخادم المشترك بين الأدوار على نفس الجهاز. */
+(function () {
+  'use strict';
+  var CFG = window.MASAR_ACCOUNT_CONFIG || {};
+  var URL_ = (CFG.supabaseUrl || '').replace(/\/+$/, '');
+  var KEY = CFG.supabaseAnonKey || '';
+  var DBKEY = 'masar_idlink_trial_db_v1';
+  var mode = null; // 'server' | 'trial'
+
+  function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 9); }
+  function hash(s) { var h = 5381; s = String(s); for (var i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0; return 'h' + h.toString(36); }
+  function fail(code) { var e = new Error(code); e.code = code; throw e; }
+
+  var ERR = {
+    not_signed_in: 'سجّل الدخول أولًا.',
+    invalid_role: 'نوع الحساب غير صحيح.',
+    national_id_required: 'اكتب رقم الهوية.',
+    name_required: 'اكتب الاسم.',
+    national_id_taken: 'رقم الهوية ده مستخدم بالفعل في المنظومة. لو ده طالب عند معلم تاني وعايز تنقله لحلقتك، اكتب رمزه السري الحالي الصح.',
+    profile_already_claimed: 'الحساب ده مربوط برقم هوية ودور بالفعل، وما ينفعش يتغيّر.',
+    supervisor_only: 'الصفحة دي للمشرف فقط.',
+    teacher_only: 'الصفحة دي للمعلم فقط.',
+    circle_not_found: 'الحلقة دي مش من حلقاتك أو مش موجودة.',
+    student_not_found: 'الطالب ده مش من طلابك أو مش موجود.',
+    secret_must_be_6_digits: 'الرمز السري لازم يكون ٦ أرقام.',
+    invalid_credentials: 'رقم الهوية أو الرمز السري غير صحيح.',
+    locked: 'الدخول موقوف مؤقتًا بعد محاولات غلط كتير. جرّب بعد شوية أو اسأل معلمك.',
+    email_taken: 'الإيميل ده مسجّل بالفعل. سجّل الدخول بدل إنشاء حساب.',
+    weak_password: 'كلمة السر قصيرة. اكتب ٦ حروف أو أرقام على الأقل.',
+    invalid_login: 'الإيميل أو كلمة السر غير صحيحة.',
+    network: 'تعذر الاتصال بالخادم. تأكد من النت وجرّب تاني.',
+    server: 'حصل خطأ في الخادم. جرّب تاني.'
+  };
+  function errAr(e) {
+    var c = (e && e.code) || '';
+    return ERR[c] || 'حصل خطأ. جرّب تاني.';
+  }
+
+  /* ---------- كشف الوضع ---------- */
+  function forcedTrial() {
+    try {
+      if (/[?&]trial=1/.test(location.search)) return true;
+      if (localStorage.getItem('masar_il_force_trial') === '1') return true;
+    } catch (e) {}
+    return false;
+  }
+  function detect() {
+    if (mode) return Promise.resolve(mode);
+    if (forcedTrial() || !URL_ || !KEY) { mode = 'trial'; return Promise.resolve(mode); }
+    var ctrl = ('AbortController' in window) ? new AbortController() : null;
+    var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 5000) : null;
+    return fetch(URL_ + '/rest/v1/rpc/masar_idlink_ping', {
+      method: 'POST',
+      headers: { apikey: KEY, Authorization: 'Bearer ' + KEY, 'Content-Type': 'application/json' },
+      body: '{}', signal: ctrl ? ctrl.signal : undefined
+    }).then(function (r) {
+      if (timer) clearTimeout(timer);
+      mode = r.ok ? 'server' : 'trial';
+      return mode;
+    }).catch(function () {
+      if (timer) clearTimeout(timer);
+      mode = 'trial';
+      return mode;
+    });
+  }
+
+  /* ---------- جلسات الأدوار (منفصلة تمامًا) ---------- */
+  function skey(role) { return 'masar_il_session_' + role; }
+  function getSession(role) {
+    try { return JSON.parse(sessionStorage.getItem(skey(role))); } catch (e) { return null; }
+  }
+  function setSession(role, s) {
+    try {
+      if (s) sessionStorage.setItem(skey(role), JSON.stringify(s));
+      else sessionStorage.removeItem(skey(role));
+    } catch (e) {}
+  }
+
+  /* ---------- خادم Supabase ---------- */
+  function api(path, opts, token) {
+    opts = opts || {};
+    return fetch(URL_ + path, {
+      method: opts.method || 'GET',
+      headers: {
+        apikey: KEY,
+        Authorization: 'Bearer ' + (token || KEY),
+        'Content-Type': 'application/json',
+        Prefer: opts.prefer || 'return=representation'
+      },
+      body: opts.body != null ? JSON.stringify(opts.body) : undefined
+    }).then(function (r) {
+      return r.text().then(function (t) {
+        var data = null;
+        try { data = t ? JSON.parse(t) : null; } catch (e) {}
+        if (!r.ok) {
+          var msg = (data && (data.message || data.msg || data.error_description || data.error)) || '';
+          var known = Object.keys(ERR).filter(function (k) { return msg.indexOf(k) >= 0; })[0];
+          if (known) fail(known);
+          if (/already registered|already exists/i.test(msg)) fail('email_taken');
+          if (/password/i.test(msg) && /short|weak|least/i.test(msg)) fail('weak_password');
+          if (/invalid login credentials/i.test(msg)) fail('invalid_login');
+          fail('server');
+        }
+        return data;
+      });
+    }).catch(function (e) {
+      if (e && e.code) throw e;
+      fail('network');
+    });
+  }
+  function rpc(name, body, token) {
+    return api('/rest/v1/rpc/' + name, { method: 'POST', body: body || {} }, token);
+  }
+  function authToken(role) {
+    var s = getSession(role);
+    if (!s || !s.access_token) fail('not_signed_in');
+    return s.access_token;
+  }
+
+  /* ---------- قاعدة التجربة المحلية (محاكاة الخادم) ---------- */
+  function db() {
+    var d = null;
+    try { d = JSON.parse(localStorage.getItem(DBKEY)); } catch (e) {}
+    if (!d || typeof d !== 'object') {
+      d = { accounts: [], profiles: [], complexes: [], circles: [], students: [] };
+    }
+    ['accounts', 'profiles', 'complexes', 'circles', 'students'].forEach(function (k) {
+      if (!Array.isArray(d[k])) d[k] = [];
+    });
+    return d;
+  }
+  function saveDb(d) { try { localStorage.setItem(DBKEY, JSON.stringify(d)); } catch (e) {} }
+  function trialProfile(role) {
+    var s = getSession(role);
+    if (!s || !s.user_id) fail('not_signed_in');
+    var d = db();
+    return d.profiles.filter(function (p) { return p.user_id === s.user_id; })[0] || null;
+  }
+  function requireRole(role, want) {
+    var p = trialProfile(role);
+    if (!p || p.role !== want) fail(want === 'supervisor' ? 'supervisor_only' : 'teacher_only');
+    return p;
+  }
+  function studentOut(s) {
+    return { id: s.id, name: s.name, national_id: s.national_id, circle_id: s.circle_id || null, schedules: s.schedules || [] };
+  }
+
+  /* ---------- واجهة موحدة ---------- */
+  var IL = {
+    detect: detect,
+    mode: function () { return mode; },
+    errAr: errAr,
+    getSession: getSession,
+    signOut: function (role) { setSession(role, null); return Promise.resolve(); },
+    resetTrial: function () {
+      try { localStorage.removeItem(DBKEY); } catch (e) {}
+      ['supervisor', 'teacher', 'student'].forEach(function (r) { setSession(r, null); });
+    },
+
+    signUp: function (role, email, password) {
+      email = String(email || '').trim().toLowerCase();
+      if (!email) fail('invalid_login');
+      if (String(password || '').length < 6) fail('weak_password');
+      if (mode === 'server') {
+        return api('/auth/v1/signup', { method: 'POST', body: { email: email, password: password } })
+          .then(function (data) {
+            if (data && data.access_token) {
+              setSession(role, { access_token: data.access_token, user_id: data.user && data.user.id, email: email });
+              return data;
+            }
+            /* تأكيد الإيميل مفعّل: جرّب الدخول مباشرة */
+            return IL.signIn(role, email, password);
+          });
+      }
+      var d = db();
+      if (d.accounts.some(function (a) { return a.email === email; })) fail('email_taken');
+      var acc = { id: uid(), email: email, pass: hash(password) };
+      d.accounts.push(acc); saveDb(d);
+      setSession(role, { user_id: acc.id, email: email });
+      return Promise.resolve(acc);
+    },
+
+    signIn: function (role, email, password) {
+      email = String(email || '').trim().toLowerCase();
+      if (mode === 'server') {
+        return api('/auth/v1/token?grant_type=password', { method: 'POST', body: { email: email, password: password } })
+          .then(function (data) {
+            setSession(role, { access_token: data.access_token, user_id: data.user && data.user.id, email: email });
+            return data;
+          });
+      }
+      var d = db();
+      var acc = d.accounts.filter(function (a) { return a.email === email && a.pass === hash(password); })[0];
+      if (!acc) fail('invalid_login');
+      setSession(role, { user_id: acc.id, email: email });
+      return Promise.resolve(acc);
+    },
+
+    claimProfile: function (role, nationalId, name) {
+      var nid = String(nationalId || '').trim();
+      name = String(name || '').trim();
+      if (!nid) fail('national_id_required');
+      if (!name) fail('name_required');
+      if (mode === 'server') {
+        return rpc('masar_claim_profile', { p_role: role, p_national_id: nid, p_name: name }, authToken(role));
+      }
+      var s = getSession(role);
+      if (!s || !s.user_id) fail('not_signed_in');
+      var d = db();
+      var mine = d.profiles.filter(function (p) { return p.user_id === s.user_id; })[0];
+      if (mine) {
+        if (mine.role !== role || mine.national_id !== nid) fail('profile_already_claimed');
+        mine.name = name;
+      } else {
+        if (d.profiles.some(function (p) { return p.national_id === nid; })) fail('national_id_taken');
+        if (d.students.some(function (st) { return st.national_id === nid; })) fail('national_id_taken');
+        mine = { user_id: s.user_id, national_id: nid, role: role, name: name };
+        d.profiles.push(mine);
+      }
+      if (mine.role === 'teacher') {
+        d.students.forEach(function (st) {
+          if (st.teacher_id === s.user_id) st.teacher_national_id = nid;
+        });
+      }
+      saveDb(d);
+      return Promise.resolve({ role: mine.role, national_id: mine.national_id, name: mine.name });
+    },
+
+    myProfile: function (role) {
+      if (mode === 'server') return rpc('masar_my_profile', {}, authToken(role));
+      var p = trialProfile(role);
+      return Promise.resolve(p ? { role: p.role, national_id: p.national_id, name: p.name } : null);
+    },
+
+    /* ----- المشرف ----- */
+    supervisorOverview: function () {
+      if (mode === 'server') return rpc('masar_supervisor_overview', {}, authToken('supervisor'));
+      var me = requireRole('supervisor', 'supervisor');
+      var s = getSession('supervisor');
+      var d = db();
+      var complexes = d.complexes
+        .filter(function (x) { return x.supervisor_id === s.user_id; })
+        .map(function (x) {
+          return {
+            id: x.id, name: x.name,
+            circles: d.circles
+              .filter(function (c) { return c.complex_id === x.id && c.supervisor_id === s.user_id; })
+              .map(function (c) {
+                var tp = d.profiles.filter(function (p) {
+                  return p.national_id === c.teacher_national_id && p.role === 'teacher';
+                })[0];
+                return {
+                  id: c.id, name: c.name,
+                  teacher_national_id: c.teacher_national_id,
+                  teacher_name: (tp && tp.name) || c.teacher_name || '',
+                  teacher_claimed: !!tp,
+                  students: d.students
+                    .filter(function (st) { return st.circle_id === c.id; })
+                    .map(studentOut)
+                };
+              })
+          };
+        });
+      return Promise.resolve({
+        profile: { role: me.role, national_id: me.national_id, name: me.name },
+        complexes: complexes
+      });
+    },
+
+    createComplex: function (name) {
+      name = String(name || '').trim();
+      if (!name) fail('name_required');
+      if (mode === 'server') {
+        return IL.myProfile('supervisor').then(function (p) {
+          if (!p || p.role !== 'supervisor') fail('supervisor_only');
+          var s = getSession('supervisor');
+          return api('/rest/v1/masar_complexes', {
+            method: 'POST',
+            body: { supervisor_id: s.user_id, supervisor_national_id: p.national_id, name: name }
+          }, authToken('supervisor')).then(function (rows) { return rows[0]; });
+        });
+      }
+      var me = requireRole('supervisor', 'supervisor');
+      var s = getSession('supervisor');
+      var d = db();
+      var x = { id: uid(), supervisor_id: s.user_id, supervisor_national_id: me.national_id, name: name };
+      d.complexes.push(x); saveDb(d);
+      return Promise.resolve(x);
+    },
+
+    renameComplex: function (id, name) {
+      name = String(name || '').trim();
+      if (!name) fail('name_required');
+      if (mode === 'server') {
+        return api('/rest/v1/masar_complexes?id=eq.' + encodeURIComponent(id), {
+          method: 'PATCH', body: { name: name, updated_at: new Date().toISOString() }
+        }, authToken('supervisor'));
+      }
+      requireRole('supervisor', 'supervisor');
+      var s = getSession('supervisor');
+      var d = db();
+      var x = d.complexes.filter(function (v) { return v.id === id && v.supervisor_id === s.user_id; })[0];
+      if (!x) fail('circle_not_found');
+      x.name = name; saveDb(d);
+      return Promise.resolve(x);
+    },
+
+    deleteComplex: function (id) {
+      if (mode === 'server') {
+        return api('/rest/v1/masar_complexes?id=eq.' + encodeURIComponent(id), {
+          method: 'DELETE', prefer: 'return=minimal'
+        }, authToken('supervisor'));
+      }
+      requireRole('supervisor', 'supervisor');
+      var s = getSession('supervisor');
+      var d = db();
+      var circleIds = d.circles
+        .filter(function (c) { return c.complex_id === id && c.supervisor_id === s.user_id; })
+        .map(function (c) { return c.id; });
+      d.students.forEach(function (st) {
+        if (circleIds.indexOf(st.circle_id) >= 0) st.circle_id = null;
+      });
+      d.circles = d.circles.filter(function (c) { return circleIds.indexOf(c.id) < 0; });
+      d.complexes = d.complexes.filter(function (x) { return !(x.id === id && x.supervisor_id === s.user_id); });
+      saveDb(d);
+      return Promise.resolve();
+    },
+
+    createCircle: function (complexId, name, teacherNid, teacherName) {
+      name = String(name || '').trim();
+      teacherNid = String(teacherNid || '').trim();
+      teacherName = String(teacherName || '').trim();
+      if (!name) fail('name_required');
+      if (!teacherNid) fail('national_id_required');
+      if (mode === 'server') {
+        var s = getSession('supervisor');
+        return api('/rest/v1/masar_circles', {
+          method: 'POST',
+          body: {
+            complex_id: complexId, supervisor_id: s.user_id, name: name,
+            teacher_national_id: teacherNid, teacher_name: teacherName
+          }
+        }, authToken('supervisor')).then(function (rows) { return rows[0]; });
+      }
+      requireRole('supervisor', 'supervisor');
+      var s2 = getSession('supervisor');
+      var d = db();
+      var x = d.complexes.filter(function (v) { return v.id === complexId && v.supervisor_id === s2.user_id; })[0];
+      if (!x) fail('circle_not_found');
+      var c = {
+        id: uid(), complex_id: complexId, supervisor_id: s2.user_id, name: name,
+        teacher_national_id: teacherNid, teacher_name: teacherName
+      };
+      d.circles.push(c); saveDb(d);
+      return Promise.resolve(c);
+    },
+
+    updateCircle: function (id, fields) {
+      var body = {};
+      if (fields.name != null) {
+        body.name = String(fields.name).trim();
+        if (!body.name) fail('name_required');
+      }
+      if (fields.teacher_national_id != null) {
+        body.teacher_national_id = String(fields.teacher_national_id).trim();
+        if (!body.teacher_national_id) fail('national_id_required');
+      }
+      if (fields.teacher_name != null) body.teacher_name = String(fields.teacher_name).trim();
+      if (mode === 'server') {
+        body.updated_at = new Date().toISOString();
+        return api('/rest/v1/masar_circles?id=eq.' + encodeURIComponent(id), {
+          method: 'PATCH', body: body
+        }, authToken('supervisor'));
+      }
+      requireRole('supervisor', 'supervisor');
+      var s = getSession('supervisor');
+      var d = db();
+      var c = d.circles.filter(function (v) { return v.id === id && v.supervisor_id === s.user_id; })[0];
+      if (!c) fail('circle_not_found');
+      Object.keys(body).forEach(function (k) { c[k] = body[k]; });
+      saveDb(d);
+      return Promise.resolve(c);
+    },
+
+    deleteCircle: function (id) {
+      if (mode === 'server') {
+        return api('/rest/v1/masar_circles?id=eq.' + encodeURIComponent(id), {
+          method: 'DELETE', prefer: 'return=minimal'
+        }, authToken('supervisor'));
+      }
+      requireRole('supervisor', 'supervisor');
+      var s = getSession('supervisor');
+      var d = db();
+      d.students.forEach(function (st) { if (st.circle_id === id) st.circle_id = null; });
+      d.circles = d.circles.filter(function (c) { return !(c.id === id && c.supervisor_id === s.user_id); });
+      saveDb(d);
+      return Promise.resolve();
+    },
+
+    /* ----- المعلم ----- */
+    teacherOverview: function () {
+      if (mode === 'server') return rpc('masar_teacher_overview', {}, authToken('teacher'));
+      var me = requireRole('teacher', 'teacher');
+      var s = getSession('teacher');
+      var d = db();
+      var circles = d.circles
+        .filter(function (c) { return c.teacher_national_id === me.national_id; })
+        .map(function (c) {
+          var x = d.complexes.filter(function (v) { return v.id === c.complex_id; })[0];
+          var sp = d.profiles.filter(function (p) { return p.user_id === c.supervisor_id && p.role === 'supervisor'; })[0];
+          return {
+            id: c.id, name: c.name, complex_id: c.complex_id,
+            complex_name: x ? x.name : '', supervisor_name: sp ? sp.name : '',
+            teacher_national_id: c.teacher_national_id,
+            students: d.students.filter(function (st) { return st.circle_id === c.id; }).map(studentOut)
+          };
+        });
+      var unassigned = d.students
+        .filter(function (st) { return st.teacher_id === s.user_id && !st.circle_id; })
+        .map(studentOut);
+      return Promise.resolve({
+        profile: { role: me.role, national_id: me.national_id, name: me.name },
+        circles: circles, unassigned_students: unassigned
+      });
+    },
+
+    addStudentToCircle: function (circleId, name, nationalId, secret) {
+      name = String(name || '').trim();
+      var nid = String(nationalId || '').trim();
+      secret = String(secret || '').trim();
+      if (!name) fail('name_required');
+      if (!nid) fail('national_id_required');
+      if (!/^[0-9]{6}$/.test(secret)) fail('secret_must_be_6_digits');
+      if (mode === 'server') {
+        return rpc('masar_add_student_to_circle', {
+          p_circle_id: circleId, p_name: name, p_national_id: nid, p_secret: secret
+        }, authToken('teacher'));
+      }
+      var me = requireRole('teacher', 'teacher');
+      var s = getSession('teacher');
+      var d = db();
+      var c = d.circles.filter(function (v) {
+        return v.id === circleId && v.teacher_national_id === me.national_id;
+      })[0];
+      if (!c) fail('circle_not_found');
+      if (d.profiles.some(function (p) { return p.national_id === nid; })) fail('national_id_taken');
+      var st = d.students.filter(function (v) { return v.national_id === nid; })[0];
+      if (st) {
+        if (st.secret !== hash(secret)) fail('national_id_taken');
+        st.teacher_id = s.user_id;
+        st.teacher_national_id = me.national_id;
+        st.circle_id = circleId;
+        st.name = name;
+        st.failed = 0; st.lockedUntil = null;
+      } else {
+        st = {
+          id: uid(), teacher_id: s.user_id, teacher_national_id: me.national_id,
+          circle_id: circleId, name: name, national_id: nid,
+          secret: hash(secret), schedules: [], failed: 0, lockedUntil: null
+        };
+        d.students.push(st);
+      }
+      saveDb(d);
+      return Promise.resolve(studentOut(st));
+    },
+
+    moveStudent: function (studentId, circleId) {
+      if (mode === 'server') {
+        return rpc('masar_move_student', {
+          p_student_id: studentId, p_circle_id: circleId || null
+        }, authToken('teacher'));
+      }
+      var me = requireRole('teacher', 'teacher');
+      var s = getSession('teacher');
+      var d = db();
+      if (circleId) {
+        var c = d.circles.filter(function (v) {
+          return v.id === circleId && v.teacher_national_id === me.national_id;
+        })[0];
+        if (!c) fail('circle_not_found');
+      }
+      var st = d.students.filter(function (v) {
+        return v.id === studentId && v.teacher_id === s.user_id;
+      })[0];
+      if (!st) fail('student_not_found');
+      st.circle_id = circleId || null;
+      st.teacher_national_id = me.national_id;
+      saveDb(d);
+      return Promise.resolve(studentOut(st));
+    },
+
+    setSchedules: function (studentId, schedules) {
+      if (mode === 'server') {
+        return rpc('masar_set_student_schedules', {
+          p_student_id: studentId, p_schedules: schedules
+        }, authToken('teacher'));
+      }
+      requireRole('teacher', 'teacher');
+      var s = getSession('teacher');
+      var d = db();
+      var st = d.students.filter(function (v) {
+        return v.id === studentId && v.teacher_id === s.user_id;
+      })[0];
+      if (!st) fail('student_not_found');
+      st.schedules = schedules || [];
+      saveDb(d);
+      return Promise.resolve(studentOut(st));
+    },
+
+    changeStudentSecret: function (studentId, secret) {
+      secret = String(secret || '').trim();
+      if (!/^[0-9]{6}$/.test(secret)) fail('secret_must_be_6_digits');
+      if (mode === 'server') {
+        return rpc('masar_change_student_secret', {
+          p_student_id: studentId, p_secret: secret
+        }, authToken('teacher'));
+      }
+      requireRole('teacher', 'teacher');
+      var s = getSession('teacher');
+      var d = db();
+      var st = d.students.filter(function (v) {
+        return v.id === studentId && v.teacher_id === s.user_id;
+      })[0];
+      if (!st) fail('student_not_found');
+      st.secret = hash(secret); st.failed = 0; st.lockedUntil = null;
+      saveDb(d);
+      return Promise.resolve(studentOut(st));
+    },
+
+    deleteStudent: function (studentId) {
+      if (mode === 'server') {
+        return api('/rest/v1/masar_students?id=eq.' + encodeURIComponent(studentId), {
+          method: 'DELETE', prefer: 'return=minimal'
+        }, authToken('teacher'));
+      }
+      requireRole('teacher', 'teacher');
+      var s = getSession('teacher');
+      var d = db();
+      var before = d.students.length;
+      d.students = d.students.filter(function (v) {
+        return !(v.id === studentId && v.teacher_id === s.user_id);
+      });
+      if (d.students.length === before) fail('student_not_found');
+      saveDb(d);
+      return Promise.resolve();
+    },
+
+    /* ----- الطالب ----- */
+    studentLogin: function (nationalId, secret) {
+      var nid = String(nationalId || '').trim();
+      secret = String(secret || '').trim();
+      if (!nid || !secret) fail('invalid_credentials');
+      if (mode === 'server') {
+        /* الخادم بيرجع {"error":"invalid_credentials"|"locked"} بدل خطأ
+           HTTP، عشان عدّاد المحاولات والقفل يتحفظوا (الـraise كان
+           بيتراجع بالتحديث). لازم نفحص error ونرفض الدخول هنا. */
+        return rpc('masar_student_login', { p_national_id: nid, p_secret: secret })
+          .then(function (r) {
+            if (r && r.error) fail(r.error);
+            return r;
+          });
+      }
+      var d = db();
+      var st = d.students.filter(function (v) { return v.national_id === nid; })[0];
+      if (!st) fail('invalid_credentials');
+      if (st.lockedUntil && st.lockedUntil > Date.now()) fail('locked');
+      if (st.secret !== hash(secret)) {
+        st.failed = (st.failed || 0) + 1;
+        if (st.failed >= 5) st.lockedUntil = Date.now() + 15 * 60 * 1000;
+        saveDb(d);
+        fail('invalid_credentials');
+      }
+      st.failed = 0; st.lockedUntil = null; saveDb(d);
+      var c = d.circles.filter(function (v) { return v.id === st.circle_id; })[0];
+      var tp = d.profiles.filter(function (p) {
+        return p.national_id === st.teacher_national_id && p.role === 'teacher';
+      })[0];
+      var out = studentOut(st);
+      out.circle_name = c ? c.name : '';
+      out.teacher_name = tp ? tp.name : '';
+      return Promise.resolve(out);
+    },
+
+    /* تقدم الطالب من جداوله: يدعم جدول التجربة (lessons) وجدول
+       التطبيق الحالي (marks.checks / marks.evals). */
+    progressOf: function (schedules) {
+      var done = 0, total = 0, lastEval = '';
+      (Array.isArray(schedules) ? schedules : []).forEach(function (sc) {
+        if (!sc || typeof sc !== 'object') return;
+        if (Array.isArray(sc.lessons)) {
+          sc.lessons.forEach(function (l) {
+            total++;
+            if (l && l.check) done++;
+            if (l && l.eval) lastEval = l.eval;
+          });
+          return;
+        }
+        var marks = sc.marks || {};
+        var checks = marks.checks || {};
+        Object.keys(checks).forEach(function (k) {
+          var row = checks[k];
+          if (row && typeof row === 'object') {
+            Object.keys(row).forEach(function (kind) {
+              total++;
+              if (row[kind]) done++;
+            });
+          }
+        });
+        var evals = marks.evals || {};
+        Object.keys(evals).sort().forEach(function (k) {
+          if (evals[k]) lastEval = evals[k];
+        });
+      });
+      return {
+        done: done, total: total,
+        pct: total ? Math.round(done * 100 / total) : 0,
+        lastEval: lastEval
+      };
+    }
+  };
+
+  /* كل الدوال غير المتزامنة ترجع Promise دائمًا: أخطاء التحقق
+     المتزامنة تتحول لرفض يتلقط بـ catch ويظهر رسالة داخل الصفحة. */
+  ['signUp', 'signIn', 'claimProfile', 'myProfile', 'supervisorOverview',
+   'createComplex', 'renameComplex', 'deleteComplex', 'createCircle',
+   'updateCircle', 'deleteCircle', 'teacherOverview', 'addStudentToCircle',
+   'moveStudent', 'setSchedules', 'changeStudentSecret', 'deleteStudent',
+   'studentLogin'].forEach(function (name) {
+    var orig = IL[name];
+    IL[name] = function () {
+      try { return Promise.resolve(orig.apply(IL, arguments)); }
+      catch (e) { return Promise.reject(e); }
+    };
+  });
+
+  window.MasarIdLink = IL;
+})();
+
+</script>
+<script>
+/* مساعدات واجهة مشتركة لصفحات الربط الثلاث (كل دور لوحده). */
+var IL = window.MasarIdLink;
+var app = document.getElementById('app');
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function header(title){
+  return '<div class="top"><img src="logo.png" alt=""><h1>'+esc(title)+'</h1>'+
+    (IL.mode()==='trial'?'<span class="badge">وضع تجريبي</span>':'')+'</div>';
+}
+function trialBar(){
+  if(IL.mode()!=='trial')return '';
+  return '<div class="trialbar">وضع تجريبي محلي: الربط شغال على هذا الجهاز فقط بنفس القواعد، '+
+    'والربط على الخادم يشتغل بعد تشغيل ملف SQL مرة واحدة في Supabase.</div>';
+}
+function showMsg(text, ok){
+  var m=document.getElementById('msg');
+  if(m)m.innerHTML='<div class="msg'+(ok?' okmsg':'')+'">'+esc(text)+'</div>';
+}
+function busy(btn, on){
+  if(!btn)return;
+  btn.disabled=!!on;
+  if(on){btn.dataset.old=btn.textContent;btn.textContent='لحظة…';}
+  else if(btn.dataset.old){btn.textContent=btn.dataset.old;}
+}
+/* تأكيد حذف داخل الصفحة (من غير alert/confirm) */
+function confirmInline(container, text, onYes){
+  container.innerHTML='<div class="msg">'+esc(text)+'</div>'+
+    '<div class="row"><button class="btn danger" id="cfYes">أيوه، احذف</button>'+
+    '<button class="btn ghost" id="cfNo">لأ، رجوع</button></div>';
+  document.getElementById('cfYes').onclick=onYes;
+  document.getElementById('cfNo').onclick=function(){render();};
+}
+function statusOf(p){return p>=70?'متقدم':(p>=40?'متوسط':'متأخر')}
+function studentProgressPill(st){
+  if(st.archived_at)return '<span class="pill mid">مؤرشف</span>';
+  var p=IL.progressOf(st.schedules);
+  if(!p.total)return '<span class="pill mid">لسه مفيش جدول</span>';
+  return '<span class="pill '+(p.pct>=70?'ok':(p.pct<40?'late':'mid'))+'">'+
+    statusOf(p.pct)+' '+p.pct+'٪ ('+p.done+'/'+p.total+')</span>'+
+    (p.lastEval?'<span class="pill mid">التقييم: '+esc(p.lastEval)+'</span>':'');
+}
+function hideSplash(){
+  setTimeout(function(){
+    var sp=document.getElementById('splash');
+    if(!sp)return;
+    sp.style.opacity='0';
+    setTimeout(function(){sp.remove();},550);
+  },1600);
+}
+
+</script>
+<script>
+function applySupPrefs(){var p={font:100,contrast:false};try{p=JSON.parse(localStorage.getItem('masar_pref_supervisor_v1'))||p}catch(e){}
+document.documentElement.style.fontSize=p.font+'%';document.body.classList.toggle('contrast',!!p.contrast);}
+applySupPrefs();
+/* مسار للمشرف — ربط برقم الهوية: مجمعات ← حلقات ← معلم ← طلاب (قراءة وتقارير فقط). */
+var ROLE='supervisor', TITLE='مسار للمشرف';
+var profile=null, data=null, tab='home', curComplex=null, curCircle=null, reportScope='all';
+var nav=document.getElementById('nav');
+nav.querySelectorAll('button').forEach(function(b){
+  b.onclick=function(){tab=b.dataset.tab;curComplex=null;curCircle=null;render();};
+});
+
+function boot(){
+  IL.detect().then(function(){
+    var s=IL.getSession(ROLE);
+    if(!s)return render();
+    return IL.myProfile(ROLE).then(function(p){
+      profile=p;
+      if(p&&p.role===ROLE)return refresh();
+      render();
+    }).catch(function(){render();});
+  });
+}
+function refresh(){
+  return IL.supervisorOverview().then(function(d){
+    data=d; profile=d.profile; render();
+  }).catch(function(e){ data=null; render(); showMsg(IL.errAr(e)); });
+}
+function render(){
+  var loggedIn=!!(profile&&profile.role===ROLE);
+  nav.classList.toggle('hidden',!loggedIn);
+  nav.querySelectorAll('button').forEach(function(b){
+    b.classList.toggle('on',b.dataset.tab===tab&&!curComplex);
+  });
+  if(!IL.getSession(ROLE))return authView();
+  if(!profile)return claimView();
+  if(profile.role!==ROLE)return wrongRoleView();
+  if(!data){app.innerHTML=header(TITLE)+trialBar()+'<div class="empty">جارٍ التحميل…</div>';return;}
+  if(curCircle)return circleView();
+  if(curComplex)return complexView();
+  ({home:homeView,complexes:complexesView,reports:reportsView,more:moreView}[tab])();
+}
+
+/* ---------- الدخول وربط رقم الهوية ---------- */
+function authView(){
+  app.innerHTML=header(TITLE)+trialBar()+
+  '<div class="card"><h2>دخول المشرف</h2><div id="msg"></div>'+
+  '<label>الإيميل</label><input id="email" type="email" autocomplete="email">'+
+  '<label>كلمة السر</label><input id="pass" type="password" autocomplete="current-password">'+
+  '<div style="height:16px"></div>'+
+  '<button class="btn" id="goIn">دخول</button>'+
+  '<div style="height:10px"></div>'+
+  '<button class="btn gold" id="goUp">إنشاء حساب مشرف جديد</button></div>'+
+  '<div class="card"><h3>التعليمات</h3>'+
+  '<p class="meta">المشرف ينشئ المجمعات وحلقاتها، ويكتب رقم هوية معلم كل حلقة. '+
+  'المعلم يدخل بنفس رقم الهوية فيلاقي حلقته وطلابها، والطالب يدخل برقم هويته فيرى جدوله. '+
+  'المشرف يتابع ويرى التقارير فقط، ولا يعدّل جداول الطلاب ولا علاماتهم ولا تقييمهم.</p></div>';
+  function creds(){return{email:document.getElementById('email').value,pass:document.getElementById('pass').value};}
+  function after(btn){
+    busy(btn,false);
+    IL.myProfile(ROLE).then(function(p){
+      profile=p;
+      if(p&&p.role===ROLE)return refresh();
+      render();
+    }).catch(function(e){render();showMsg(IL.errAr(e));});
+  }
+  document.getElementById('goIn').onclick=function(){
+    var c=creds(),b=this;busy(b,true);
+    IL.signIn(ROLE,c.email,c.pass).then(function(){after(b);})
+      .catch(function(e){busy(b,false);showMsg(IL.errAr(e));});
+  };
+  document.getElementById('goUp').onclick=function(){
+    var c=creds(),b=this;busy(b,true);
+    IL.signUp(ROLE,c.email,c.pass).then(function(){after(b);})
+      .catch(function(e){busy(b,false);showMsg(IL.errAr(e));});
+  };
+}
+function claimView(){
+  app.innerHTML=header(TITLE)+trialBar()+
+  '<div class="card"><h2>ربط حسابك برقم الهوية</h2><div id="msg"></div>'+
+  '<p class="meta">رقم هويتك هو مفتاحك في المنظومة، وبيتربط بحسابك مرة واحدة وما بيتغيّرش.</p>'+
+  '<label>اسم المشرف</label><input id="nm" autocomplete="off">'+
+  '<label>رقم هوية المشرف</label><input id="nid" inputmode="numeric" autocomplete="off">'+
+  '<div style="height:16px"></div>'+
+  '<button class="btn" id="go">ربط والدخول</button>'+
+  '<div style="height:10px"></div>'+
+  '<button class="btn ghost" id="out">تسجيل الخروج</button></div>';
+  document.getElementById('go').onclick=function(){
+    var b=this;busy(b,true);
+    IL.claimProfile(ROLE,document.getElementById('nid').value,document.getElementById('nm').value)
+      .then(function(p){profile=p;return refresh();})
+      .catch(function(e){busy(b,false);showMsg(IL.errAr(e));});
+  };
+  document.getElementById('out').onclick=function(){
+    IL.signOut(ROLE).then(function(){profile=null;data=null;render();});
+  };
+}
+function wrongRoleView(){
+  app.innerHTML=header(TITLE)+trialBar()+
+  '<div class="card"><h2>الحساب ده مش حساب مشرف</h2>'+
+  '<p class="meta">الحساب مربوط بدور تاني في المنظومة. ادخل بحساب المشرف.</p>'+
+  '<div style="height:12px"></div><button class="btn ghost" id="out">تسجيل الخروج</button></div>';
+  document.getElementById('out').onclick=function(){
+    IL.signOut(ROLE).then(function(){profile=null;data=null;render();});
+  };
+}
+
+/* ---------- حسابات التقدم ---------- */
+function agg(students){
+  var n=students.length;
+  var pcts=students.map(function(s){return IL.progressOf(s.schedules);});
+  var withTotal=pcts.filter(function(p){return p.total>0;});
+  var avg=withTotal.length?Math.round(withTotal.reduce(function(a,p){return a+p.pct;},0)/withTotal.length):0;
+  return{n:n,avg:avg,
+    ok:pcts.filter(function(p){return p.total&&p.pct>=70;}).length,
+    late:pcts.filter(function(p){return p.total&&p.pct<40;}).length};
+}
+function complexStudents(x){
+  var out=[];x.circles.forEach(function(c){out=out.concat(c.students);});return out;
+}
+function pills(a){
+  return '<div class="bar"><i style="width:'+a.avg+'%"></i></div>'+
+  '<div class="pills"><span class="pill mid">التقدم '+a.avg+'٪</span>'+
+  '<span class="pill ok">متقدم '+a.ok+'</span><span class="pill late">متأخر '+a.late+'</span></div>';
+}
+function getComplex(){return data.complexes.filter(function(x){return x.id===curComplex;})[0];}
+function getCircle(){
+  var x=getComplex();if(!x)return null;
+  return x.circles.filter(function(c){return c.id===curCircle;})[0];
+}
+function teacherLabel(c){
+  var name=c.teacher_name?esc(c.teacher_name):'معلم الحلقة';
+  return name+' · رقم الهوية: '+esc(c.teacher_national_id)+
+    (c.teacher_claimed?'':' · لسه ما عملش حسابه');
+}
+
+/* ---------- الشاشات ---------- */
+function statsRow(){
+  var circles=0,students=0,late=0;
+  data.complexes.forEach(function(x){
+    circles+=x.circles.length;
+    var a=agg(complexStudents(x));students+=a.n;late+=a.late;
+  });
+  return '<div class="stats">'+
+  '<div class="stat"><b>'+data.complexes.length+'</b><span>مجمع</span></div>'+
+  '<div class="stat"><b>'+circles+'</b><span>حلقة</span></div>'+
+  '<div class="stat"><b>'+students+'</b><span>طالب</span></div>'+
+  '<div class="stat"><b>'+late+'</b><span>متأخر</span></div></div>';
+}
+function complexCard(x){
+  var a=agg(complexStudents(x));
+  var teachers=x.circles.length;
+  return '<div class="card tcard" onclick="openComplex(\''+x.id+'\')">'+
+  '<h3>'+esc(x.name)+'</h3>'+
+  '<div class="meta">'+x.circles.length+' حلقة · '+teachers+' معلم · '+a.n+' طالب</div>'+
+  pills(a)+'</div>';
+}
+function homeView(){
+  app.innerHTML=header(TITLE)+trialBar()+
+  '<p class="meta">أهلًا، '+esc(profile.name)+'</p><div id="msg"></div>'+statsRow()+
+  '<button class="btn gold" onclick="editComplex(null)">+ إضافة مجمع</button>'+
+  '<h2 style="margin-top:22px">مجمعاتي</h2>'+
+  (data.complexes.length?data.complexes.map(complexCard).join('')
+    :'<div class="empty">لسه ما أضفتش مجمعات.<br>ابدأ بإضافة أول مجمع، وبعده حلقاته برقم هوية معلم كل حلقة.</div>');
+}
+function complexesView(){
+  app.innerHTML=header(TITLE)+trialBar()+'<h2>المجمعات</h2><div id="msg"></div>'+
+  '<div style="height:12px"></div><button class="btn gold" onclick="editComplex(null)">+ إضافة مجمع</button>'+
+  (data.complexes.length?data.complexes.map(complexCard).join('')
+    :'<div class="empty">لا توجد مجمعات بعد.</div>');
+}
+window.openComplex=function(id){curComplex=id;curCircle=null;render();};
+window.editComplex=function(id){
+  var x=id?data.complexes.filter(function(v){return v.id===id;})[0]:null;
+  app.innerHTML=header(TITLE)+trialBar()+
+  '<h2>'+(x?'تعديل مجمع':'إضافة مجمع')+'</h2><div class="card"><div id="msg"></div>'+
+  '<label>اسم المجمع</label><input id="xn" value="'+(x?esc(x.name):'')+'" autocomplete="off">'+
+  '<div style="height:18px"></div>'+
+  '<div class="row"><button class="btn" id="save">حفظ</button>'+
+  '<button class="btn ghost" onclick="render()">رجوع</button></div>'+
+  (x?'<div style="height:10px"></div><div id="delBox"><button class="btn danger" id="del">حذف المجمع</button></div>':'')+
+  '</div>';
+  document.getElementById('save').onclick=function(){
+    var name=document.getElementById('xn').value,b=this;busy(b,true);
+    var p=x?IL.renameComplex(x.id,name):IL.createComplex(name);
+    p.then(function(created){
+      if(!x&&created&&created.id)curComplex=created.id;
+      return refresh();
+    }).catch(function(e){busy(b,false);showMsg(IL.errAr(e));});
+  };
+  var del=document.getElementById('del');
+  if(del)del.onclick=function(){
+    confirmInline(document.getElementById('delBox'),
+      'حذف هذا المجمع وحلقاته؟ الطلاب يفضلوا عند معلميهم بلا حلقة.',
+      function(){
+        IL.deleteComplex(id).then(function(){
+          curComplex=null;curCircle=null;return refresh();
+        }).catch(function(e){render();showMsg(IL.errAr(e));});
+      });
+  };
+};
+function circleCard(c){
+  var a=agg(c.students);
+  return '<div class="card tcard" onclick="openCircle(\''+c.id+'\')">'+
+  '<h3>'+esc(c.name)+'</h3>'+
+  '<div class="meta">المعلم: '+teacherLabel(c)+' · '+a.n+' طالب</div>'+pills(a)+'</div>';
+}
+function complexView(){
+  var x=getComplex();if(!x){curComplex=null;return render();}
+  var a=agg(complexStudents(x));
+  app.innerHTML=header(TITLE)+trialBar()+
+  '<button class="btn ghost small" onclick="curComplex=null;render()">→ المجمعات</button>'+
+  '<div class="crumbs">المشرف ← <b>'+esc(x.name)+'</b></div><div id="msg"></div>'+
+  '<div class="card"><h2>'+esc(x.name)+'</h2>'+
+  '<div class="meta">'+x.circles.length+' حلقة · '+a.n+' طالب · التقدم '+a.avg+'٪</div>'+
+  pills(a)+'</div>'+
+  '<button class="btn gold" onclick="editCircle(null)">+ إضافة حلقة</button>'+
+  '<h2 style="margin-top:22px">حلقات المجمع</h2>'+
+  (x.circles.length?x.circles.map(circleCard).join('')
+    :'<div class="empty">لا توجد حلقات في هذا المجمع بعد.<br>أضف حلقة واكتب رقم هوية معلمها.</div>')+
+  '<div class="row"><button class="btn ghost" id="rep">تقرير المجمع</button>'+
+  '<button class="btn ghost" onclick="editComplex(\''+x.id+'\')">تعديل المجمع</button></div>';
+  document.getElementById('rep').onclick=function(){
+    reportScope='x:'+x.id;tab='reports';curComplex=null;render();
+  };
+}
+window.openCircle=function(id){curCircle=id;render();};
+window.editCircle=function(id){
+  var x=getComplex();if(!x)return render();
+  var c=id?x.circles.filter(function(v){return v.id===id;})[0]:null;
+  app.innerHTML=header(TITLE)+trialBar()+
+  '<h2>'+(c?'تعديل حلقة':'إضافة حلقة')+'</h2>'+
+  '<div class="crumbs">المشرف ← <b>'+esc(x.name)+'</b> ← حلقة</div>'+
+  '<div class="card"><div id="msg"></div>'+
+  '<label>اسم الحلقة</label><input id="cn" value="'+(c?esc(c.name):'')+'" autocomplete="off">'+
+  '<label>رقم هوية معلم الحلقة</label><input id="ctid" inputmode="numeric" value="'+(c?esc(c.teacher_national_id):'')+'" autocomplete="off">'+
+  '<p class="meta">الربط برقم الهوية: المعلم يدخل بنفس الرقم فيلاقي الحلقة وطلابها، حتى لو لسه ما عملش حسابه.</p>'+
+  '<label>اسم المعلم (اختياري، للعرض لحد ما يعمل حسابه)</label><input id="ctn" value="'+(c?esc(c.teacher_name):'')+'" autocomplete="off">'+
+  '<div style="height:18px"></div>'+
+  '<div class="row"><button class="btn" id="save">حفظ</button>'+
+  '<button class="btn ghost" onclick="render()">رجوع</button></div>'+
+  (c?'<div style="height:10px"></div><div id="delBox"><button class="btn danger" id="del">حذف الحلقة</button></div>':'')+
+  '</div>';
+  document.getElementById('save').onclick=function(){
+    var b=this;busy(b,true);
+    var name=document.getElementById('cn').value;
+    var tid=document.getElementById('ctid').value;
+    var tname=document.getElementById('ctn').value;
+    var p=c?IL.updateCircle(c.id,{name:name,teacher_national_id:tid,teacher_name:tname})
+           :IL.createCircle(x.id,name,tid,tname);
+    p.then(function(created){
+      if(!c&&created&&created.id)curCircle=created.id;
+      return refresh();
+    }).catch(function(e){busy(b,false);showMsg(IL.errAr(e));});
+  };
+  var del=document.getElementById('del');
+  if(del)del.onclick=function(){
+    confirmInline(document.getElementById('delBox'),
+      'حذف هذه الحلقة؟ الطلاب يفضلوا عند معلمهم بلا حلقة.',
+      function(){
+        IL.deleteCircle(id).then(function(){
+          curCircle=null;return refresh();
+        }).catch(function(e){render();showMsg(IL.errAr(e));});
+      });
+  };
+};
+function circleView(){
+  var x=getComplex(),c=getCircle();
+  if(!x||!c){curCircle=null;return render();}
+  var a=agg(c.students);
+  app.innerHTML=header(TITLE)+trialBar()+
+  '<button class="btn ghost small" onclick="curCircle=null;render()">→ '+esc(x.name)+'</button>'+
+  '<div class="crumbs">المشرف ← '+esc(x.name)+' ← <b>'+esc(c.name)+'</b></div><div id="msg"></div>'+
+  '<div class="card"><h2>'+esc(c.name)+'</h2>'+
+  '<div class="meta">المعلم: '+teacherLabel(c)+' · '+a.n+' طالب · التقدم '+a.avg+'٪</div>'+
+  pills(a)+'</div>'+
+  '<h2>طلاب الحلقة</h2>'+
+  '<div class="card">'+(c.students.length?c.students.map(function(s){
+      return '<div class="srow"><span class="nm">'+esc(s.name)+
+        '<div class="meta">رقم الهوية: '+esc(s.national_id)+'</div></span>'+
+        '<span class="pills" style="margin-top:0">'+studentProgressPill(s)+'</span></div>';
+    }).join('')
+    :'<div class="empty">لا يوجد طلاب في هذه الحلقة بعد.<br>المعلم يضيف طلابه برقم هوية كل طالب من حسابه.</div>')+
+  '</div>'+
+  '<div class="row"><button class="btn ghost" id="rep">تقرير الحلقة</button>'+
+  '<button class="btn ghost" onclick="editCircle(\''+c.id+'\')">تعديل الحلقة</button></div>'+
+  '<p class="meta" style="margin-top:14px">المتابعة والتقارير فقط: لا يعدّل المشرف جداول الطلاب ولا علاماتهم ولا تقييمهم.</p>';
+  document.getElementById('rep').onclick=function(){
+    reportScope='c:'+x.id+'/'+c.id;tab='reports';curComplex=null;curCircle=null;render();
+  };
+}
+
+/* ---------- التقارير ---------- */
+function reportData(){
+  if(reportScope==='all')return{title:'كل المجمعات',complexes:data.complexes};
+  if(reportScope.indexOf('x:')===0){
+    var x=data.complexes.filter(function(v){return v.id===reportScope.slice(2);})[0];
+    return{title:x?x.name:'',complexes:x?[x]:[]};
+  }
+  if(reportScope.indexOf('c:')===0){
+    var parts=reportScope.slice(2).split('/');
+    var cx=data.complexes.filter(function(v){return v.id===parts[0];})[0];
+    var c=cx?cx.circles.filter(function(v){return v.id===parts[1];})[0]:null;
+    return{title:cx&&c?cx.name+' — '+c.name:'',
+      complexes:cx&&c?[{id:cx.id,name:cx.name,circles:[c]}]:[]};
+  }
+  return{title:'كل المجمعات',complexes:data.complexes};
+}
+function reportSheet(){
+  var rd=reportData();
+  var students=[];rd.complexes.forEach(function(x){students=students.concat(complexStudents(x));});
+  var a=agg(students);
+  var circles=rd.complexes.reduce(function(n,x){return n+x.circles.length;},0);
+  var date=new Date().toLocaleDateString('ar-EG');
+  var rows='';
+  rd.complexes.forEach(function(x){
+    var xa=agg(complexStudents(x));
+    rows+='<tr><th class="cx" colspan="4">مجمع: '+esc(x.name)+' ('+x.circles.length+
+      ' حلقة، '+xa.n+' طالب، التقدم '+xa.avg+'٪)</th></tr>';
+    if(!x.circles.length)rows+='<tr><td colspan="4">لا توجد حلقات بعد</td></tr>';
+    x.circles.forEach(function(c){
+      var ca=agg(c.students);
+      rows+='<tr><th colspan="4">حلقة: '+esc(c.name)+' — المعلم: '+
+        esc(c.teacher_name||'—')+' ('+ca.n+' طالب، التقدم '+ca.avg+'٪)</th></tr>';
+      if(c.students.length)c.students.forEach(function(s){
+        var p=IL.progressOf(s.schedules);
+        rows+='<tr><td>'+esc(s.name)+'</td><td>'+(p.total?p.pct+'٪':'—')+'</td><td>'+
+          (p.total?statusOf(p.pct):'لسه مفيش جدول')+'</td><td>'+esc(p.lastEval||'')+'</td></tr>';
+      });
+      else rows+='<tr><td colspan="4">لا يوجد طلاب بعد</td></tr>';
+    });
+  });
+  return '<div id="sheet"><div class="head"><img src="logo.png" alt="">'+
+  '<h2>تقرير متابعة المجمعات والحلقات</h2><div class="meta">مسار للمشرف · '+esc(rd.title)+' · '+date+'</div></div>'+
+  '<p>المجمعات: '+rd.complexes.length+' · الحلقات: '+circles+' · الطلاب: '+a.n+
+  ' · متقدم: '+a.ok+' · متأخر: '+a.late+' · متوسط التقدم: '+a.avg+'٪</p>'+
+  '<table><tr><th>الطالب</th><th>التقدم</th><th>الحالة</th><th>آخر تقييم</th></tr>'+
+  (rows||'<tr><td colspan="4">لا توجد مجمعات بعد</td></tr>')+'</table></div>';
+}
+function reportsView(){
+  var opts='<option value="all">كل المجمعات</option>';
+  data.complexes.forEach(function(x){
+    opts+='<option value="x:'+x.id+'"'+(reportScope==='x:'+x.id?' selected':'')+'>مجمع: '+esc(x.name)+'</option>';
+    x.circles.forEach(function(c){
+      opts+='<option value="c:'+x.id+'/'+c.id+'"'+(reportScope==='c:'+x.id+'/'+c.id?' selected':'')+'>'+
+        esc(x.name)+' — حلقة: '+esc(c.name)+'</option>';
+    });
+  });
+  app.innerHTML=header(TITLE)+trialBar()+'<h2>التقارير</h2><div id="msg"></div>'+
+  '<label class="noprint">التقرير عن</label>'+
+  '<select id="scope" class="noprint">'+opts+'</select>'+
+  reportSheet()+
+  '<div class="row noprint"><button class="btn" onclick="window.print()">طباعة / PDF</button>'+
+  (window.html2canvas?'<button class="btn gold" onclick="saveImage()">حفظ كصورة</button>':'')+
+  '</div>';
+  document.getElementById('scope').onchange=function(){reportScope=this.value;render();};
+}
+window.saveImage=function(){
+  var el=document.getElementById('sheet');
+  window.html2canvas(el,{backgroundColor:'#ffffff',scale:2}).then(function(c){
+    var a=document.createElement('a');
+    a.download='تقرير-مسار-للمشرف.png';a.href=c.toDataURL('image/png');a.click();
+  }).catch(function(){showMsg('تعذر حفظ الصورة، جرّب الطباعة / PDF.');});
+};
+function moreView(){
+  app.innerHTML=header(TITLE)+trialBar()+'<h2>حسابي</h2><div id="msg"></div>'+
+  '<div class="card"><h3>'+esc(profile.name)+'</h3>'+
+   '<div class="meta">حساب مشرف · الإصدار 1.0 · رقم الهوية: '+esc(profile.national_id)+
+  (IL.mode()==='trial'?' · وضع تجريبي محلي':'')+'</div></div>'+
+  '<div class="card"><h3>الخط والتباين</h3>'+
+  '<label>حجم الخط</label><input type="range" id="prefFont" min="100" max="140" step="10">'+
+  '<label><input type="checkbox" id="prefContrast" style="width:auto"> تباين أوضح</label></div>'+
+  '<div class="card"><h3>التعليمات</h3>'+
+  '<p class="meta">التسلسل: المشرف ← مجمعات ← حلقات ← معلم الحلقة ← طلابه، والربط كله برقم الهوية مش بالاسم.</p>'+
+  '<p class="meta">١. أضف مجمعًا، ويمكنك إضافة أكثر من مجمع.</p>'+
+  '<p class="meta">٢. افتح المجمع وأضف حلقاته، واكتب رقم هوية معلم كل حلقة. المعلم الواحد ممكن يكون له أكثر من حلقة.</p>'+
+  '<p class="meta">٣. المعلم يدخل برقم هويته فيلاقي حلقاته، ويضيف طلابه برقم هوية كل طالب ويعمل الجدول ويعلّم ويقيّم.</p>'+
+  '<p class="meta">٤. الطالب يدخل برقم هويته ورمزه السري فيرى جدوله وعلاماته وتقييمه فقط.</p>'+
+  '<p class="meta">٥. أنت ترى المجمعات والحلقات والمعلمين والطلاب وتقدمهم في التقارير، من غير إدخال يدوي مكرر، ولا تعدّل جداول الطلاب ولا علاماتهم.</p>'+
+  (IL.mode()==='trial'
+    ?'<p class="meta">الوضع التجريبي المحلي: البيانات على هذا الجهاز فقط للتجربة، والربط على الخادم يشتغل بعد تشغيل ملف SQL مرة واحدة في Supabase.</p>'
+    :'')+
+  '</div>'+
+  '<button class="btn ghost" id="out">تسجيل الخروج</button>'+
+  (IL.mode()==='trial'
+    ?'<div style="height:10px"></div><div id="resetBox"><button class="btn danger" id="reset">مسح بيانات التجربة</button></div>'
+    :'');
+  document.getElementById('out').onclick=function(){
+    IL.signOut(ROLE).then(function(){profile=null;data=null;curComplex=null;curCircle=null;render();});
+  };
+  (function(){var p={font:100,contrast:false};try{p=JSON.parse(localStorage.getItem('masar_pref_supervisor_v1'))||p}catch(e){}
+    var f=document.getElementById('prefFont'),c=document.getElementById('prefContrast');
+    if(f){f.value=p.font;f.oninput=function(){p.font=+f.value;localStorage.setItem('masar_pref_supervisor_v1',JSON.stringify(p));applySupPrefs();};}
+    if(c){c.checked=!!p.contrast;c.onchange=function(){p.contrast=c.checked;localStorage.setItem('masar_pref_supervisor_v1',JSON.stringify(p));applySupPrefs();};}})();
+  var reset=document.getElementById('reset');
+  if(reset)reset.onclick=function(){
+    confirmInline(document.getElementById('resetBox'),
+      'مسح كل بيانات التجربة المحلية (مشرفين ومعلمين وطلاب)؟',
+      function(){IL.resetTrial();profile=null;data=null;render();});
+  };
+}
+boot();
+hideSplash();
+
+</script>
+</body>
+</html>

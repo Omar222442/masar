@@ -1,0 +1,57 @@
+/
+  Cache-Control: no-cache, must-revalidate
+/index.html
+  Cache-Control: no-cache, must-revalidate
+/feedback
+  Cache-Control: no-cache, must-revalidate
+/feedback.html
+  Cache-Control: no-cache, must-revalidate
+/privacy
+  Cache-Control: no-cache, must-revalidate
+/privacy.html
+  Cache-Control: no-cache, must-revalidate
+/manifest.webmanifest
+  Cache-Control: no-cache, must-revalidate
+/download
+  Cache-Control: no-cache, no-store, must-revalidate
+/download.html
+  Cache-Control: no-cache, no-store, must-revalidate
+/sw.js
+  Cache-Control: no-cache, no-store, must-revalidate
+  Service-Worker-Allowed: /
+/apk/*
+  Cache-Control: public, max-age=86400
+  Content-Type: application/octet-stream
+/fonts/*
+  Cache-Control: public, max-age=31536000, immutable
+  Access-Control-Allow-Origin: *
+
+/teacher.html
+  Cache-Control: no-cache, must-revalidate
+/student.html
+  Cache-Control: no-cache, must-revalidate
+/supervisor.html
+  Cache-Control: no-cache, must-revalidate
+/version.json
+  Cache-Control: no-cache, must-revalidate
+/version-teacher.json
+  Cache-Control: no-cache, must-revalidate
+/version-student.json
+  Cache-Control: no-cache, must-revalidate
+/version-supervisor.json
+  Cache-Control: no-cache, must-revalidate
+/download-teacher.html
+  Cache-Control: no-cache, no-store, must-revalidate
+/download-student.html
+  Cache-Control: no-cache, no-store, must-revalidate
+/download-supervisor.html
+  Cache-Control: no-cache, no-store, must-revalidate
+/apk-teacher-v53/*
+  Cache-Control: public, max-age=86400
+  Content-Type: application/octet-stream
+/apk-student-v53/*
+  Cache-Control: public, max-age=86400
+  Content-Type: application/octet-stream
+/apk-supervisor-v4/*
+  Cache-Control: public, max-age=86400
+  Content-Type: application/octet-stream

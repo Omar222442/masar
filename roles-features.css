@@ -1,0 +1,36 @@
+/* مسار — ميزات المعلم/الطالب 1.2: عاجي/بني/ذهبي، بلا أزرق كخلفية */
+.rf-card{background:#fffdf6;border:1.5px solid #c9a227;border-radius:16px;padding:14px;margin:0 0 12px;color:#4a3220}
+.rf-card h3{margin:0 0 10px;color:#5c3d2e}
+.rf-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.rf-row .btn{flex:1;min-width:130px}
+.rf-note{font-size:.88rem;color:#6b5636;line-height:1.8}
+.rf-msg{font-size:.9rem;font-weight:700;margin:8px 0;color:#5c3d2e}
+.rf-err{color:#a33!important}
+.rf-overlay{position:fixed;inset:0;z-index:9600;background:#f7f1e1;overflow:auto;padding:16px 14px 90px}
+.rf-wrap{max-width:680px;margin:0 auto}
+.rf-head{display:flex;align-items:center;gap:10px;margin:6px 0 14px}
+.rf-head h2{margin:0;color:#5c3d2e;flex:1}
+.rf-card input,.rf-card select,.rf-card textarea{width:100%;box-sizing:border-box;padding:11px 12px;margin:6px 0;border:1px solid #cbb27a;border-radius:10px;background:#fff;font:inherit;color:#3b2a1c}
+.rf-check{display:flex;gap:8px;align-items:center;padding:8px 4px;border-bottom:1px dashed #e3d3a8}
+.rf-check input{width:auto;margin:0}
+.rf-table{width:100%;border-collapse:collapse;background:#fffdf6}
+.rf-table th,.rf-table td{border:1px solid #d8c9a3;padding:8px;text-align:right;font-size:.95rem}
+.rf-table th{background:#f1e6cb;color:#5c3d2e}
+.rf-banner{background:#5c3d2e;color:#fff8e7;border:2px solid #c9a227;border-radius:14px;padding:12px 14px;margin:0 0 12px;font-weight:700;line-height:1.8}
+.rf-notes li{margin:6px 0;line-height:1.9}
+.rf-archived{opacity:.65}
+.rf-hidden-archived{display:none!important}
+/* خط أكبر وتباين أوضح */
+body.rf-contrast{--rf-text:#241708}
+body.rf-contrast .stu-note,body.rf-contrast .rf-note{color:#3b2a1c;font-weight:600}
+body.rf-contrast .stu-card,body.rf-contrast .rf-card{border-color:#8a6d1f;border-width:2px;color:#241708}
+body.rf-contrast .btn-outline{border-color:#5c3d2e;color:#3b2a1c;font-weight:800}
+/* وضع التسميع: إخفاء نص المصحف حتى يكشفه الطالب بنفسه */
+body.rf-tasmee-hide #mushafPageCard{filter:blur(14px);pointer-events:none;user-select:none}
+.rf-tasmee-bar{position:fixed;inset-inline:12px;bottom:86px;z-index:9700;background:#5c3d2e;color:#fff8e7;border:2px solid #c9a227;border-radius:14px;padding:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.rf-tasmee-bar span{flex:1;font-weight:700;min-width:160px}
+@media print{
+  body.rf-printing>*{display:none!important}
+  body.rf-printing .rf-overlay{display:block!important;position:static;padding:0;background:#fff}
+  body.rf-printing .rf-noprint{display:none!important}
+}
