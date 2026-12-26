@@ -302,8 +302,8 @@
   function updateStatus() {
     var s = session();
     if (chip) chip.textContent = s
-      ? ("👤 " + (nidFromSession(s) || "حسابي") + (isPending() ? " • بانتظار النت ⏳" : " • متزامن ✓"))
-      : "👤 ضيف — سجّل الدخول";
+      ? ("✦ " + (nidFromSession(s) || "حسابي") + (isPending() ? " • بانتظار النت ⏳" : " • متزامن ✓"))
+      : "✦ ضيف — سجّل الدخول";
     setSyncNote(statusText());
   }
   function setMsg(t, ok) {

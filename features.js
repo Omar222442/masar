@@ -40,9 +40,12 @@ function addA11ySettings(){
 }
 
 /* ---------- المصحف: تسميع + علامات ---------- */
-var BM_KEY="masar_bookmarks_v1";
-function loadBookmarks(){ try{var v=JSON.parse(localStorage.getItem(BM_KEY));return Array.isArray(v)?v:[];}catch(e){return [];} }
-function saveBookmarks(v){ try{localStorage.setItem(BM_KEY,JSON.stringify(v));}catch(e){} }
+/* علامات الطالب معزولة برقم هويته على الجهاز المشترك؛ العادي/المعلم بالمفتاح العام */
+function bmKey(){ try{ var st=JSON.parse(localStorage.getItem("masar_student_session_v1")||"null");
+  if(window.MASAR_APP_MODE==="student"&&st&&st.nid) return "masar_bookmarks_stu_"+st.nid; }catch(e){}
+  return "masar_bookmarks_v1"; }
+function loadBookmarks(){ try{var v=JSON.parse(localStorage.getItem(bmKey()));return Array.isArray(v)?v:[];}catch(e){return [];} }
+function saveBookmarks(v){ try{localStorage.setItem(bmKey(),JSON.stringify(v));}catch(e){} }
 var tasmee={on:false,order:[],revealed:0};
 function currentPage(){ return window.__masarMushafCurrent||parseInt(localStorage.getItem("masar_mushaf_last_page_v1"),10)||1; }
 function ayahOrder(){

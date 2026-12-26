@@ -71,11 +71,15 @@
     id_account_exists: 'رقم الهوية ده مسجل بالفعل، سجّل الدخول.',
     weak_password: 'كلمة السر قصيرة. اكتب ٦ حروف أو أرقام على الأقل.',
     invalid_login: 'رقم الهوية أو كلمة السر غير صحيحة.',
-    activation_required: 'المشرف حط كود تفعيل لحلقتك. اكتب كود التفعيل اللي سلّمه لك المشرف في خانته وجرّب تاني، ولو الكود مش معاك كلم المشرف.',
-    activation_invalid: 'كود التفعيل غير صحيح. تأكد منه من المشرف وجرّب تاني.',
-    invalid_activation_code: 'كود التفعيل غير صحيح. تأكد منه من المشرف وجرّب تاني.',
+    activation_required: 'إنشاء الحساب متوقف على كود تفعيل قديم على حلقة مربوطة برقم هويتك، وكود التفعيل مش مطلوب دلوقتي. جرّب تاني بعد تحديث الخادم.',
+    activation_invalid: 'كود التفعيل غير صحيح.',
+    invalid_activation_code: 'كود التفعيل غير صحيح.',
+    circle_name_required: 'اكتب اسم الحلقة.',
+    teacher_circle_unavailable: 'إنشاء الحلقة لسه ما اتفعّلش على الخادم، فالحلقة ما اتعملتش دلوقتي. جرّب تاني بعد تفعيل إنشاء حلقات المعلم على الخادم.',
     migration_password_mismatch: 'رقم الهوية ده كان مربوط بحساب قديم، وكلمة السر اللي كتبتها مش هي كلمة سر الحساب القديم. سجّل الدخول بكلمة السر اللي أنشأت بيها الحساب دلوقتي، وبعدين اكتب كلمة سر حسابك القديم في شاشة استكمال البيانات عشان حسابك وبياناتك يتنقلوا لرقم هويتك.',
     secret_change_unavailable: 'تغيير الرمز السري من عندك لسه ما اتفعّلش على الخادم. كلم معلمك يغيّره لك دلوقتي.',
+    supervisor_student_unavailable: 'إضافة طالب من المشرف لسه ما اتفعّلتش على الخادم. المعلم يقدر يضيف طلابه من حسابه دلوقتي، وإضافة المشرف تشتغل بعد تفعيلها على الخادم.',
+    invalid_schedules: 'الجدول المختار غير صالح، جرّب من غير جدول أو اختر مشروعًا محفوظًا تاني.',
     network: 'تعذر الاتصال بالخادم. تأكد من النت وجرّب تاني.',
     server: 'حصل خطأ في الخادم. جرّب تاني.'
   };
@@ -198,7 +202,12 @@
     return p;
   }
   function studentOut(s) {
-    return { id: s.id, name: s.name, national_id: s.national_id, circle_id: s.circle_id || null, schedules: s.schedules || [] };
+    var sup = getSession('supervisor');
+    return { id: s.id, name: s.name, national_id: s.national_id, circle_id: s.circle_id || null,
+      archived_at: s.archived_at || null,
+      added_by_supervisor: !!(s.added_by_supervisor_id && sup && s.added_by_supervisor_id === sup.user_id),
+      teacher_claimed: !!s.teacher_id,
+      schedules: s.schedules || [] };
   }
 
   /* ---------- واجهة موحدة ---------- */
@@ -369,19 +378,17 @@
       } else {
         if (d.profiles.some(function (p) { return p.national_id === nid; })) fail('national_id_taken');
         if (d.students.some(function (st) { return st.national_id === nid; })) fail('national_id_taken');
-        if (role === 'teacher') {
-          var codes = d.circles
-            .filter(function (c) { return c.teacher_national_id === nid && c.teacher_activation_hash; })
-            .map(function (c) { return c.teacher_activation_hash; });
-          if (codes.length && !code) fail('activation_required');
-          if (codes.length && codes.indexOf(hash('masar-act:' + code)) < 0) fail('activation_invalid');
-        }
+        /* المعلم ينشئ حسابه برقم هويته واسمه وكلمة مروره دون أي شرط
+           مسبق ولا كود تفعيل (قسم المشرف ملغي حاليًا وكوده خامد). */
         mine = { user_id: s.user_id, national_id: nid, role: role, name: name };
         d.profiles.push(mine);
       }
       if (mine.role === 'teacher') {
         d.students.forEach(function (st) {
           if (st.teacher_id === s.user_id) st.teacher_national_id = nid;
+          /* طالب أضافه المشرف لحلقة المعلم قبل ما يعمل حسابه:
+             يتربط بحسابه أول ما يسجل برقم هويته (زي trigger الخادم). */
+          if (!st.teacher_id && st.teacher_national_id === nid) st.teacher_id = s.user_id;
         });
       }
       saveDb(d);
@@ -441,6 +448,36 @@
       if (mode === 'server') return rpc('masar_my_profile', {}, authToken(role));
       var p = trialProfile(role);
       return Promise.resolve(p ? { role: p.role, national_id: p.national_id, name: p.name } : null);
+    },
+
+    /* كشف اختلاف الدور: رقم الهوية فريد في المنظومة كلها
+       (مشرف/معلم/طالب)، فلا يُنشأ ملف دور ثانٍ بنفس الرقم.
+       الدور لا يُكشف إلا بعد إثبات كلمة السر/الرمز الصحيحين،
+       عشان ما حدش يجرّب أرقام هوية الناس ويعرف دورهم.
+       يرجع {role:'supervisor'|'teacher'|'student'} أو null.
+       قبل تشغيل SQL التلميح على الخادم يرجع null وتظهر
+       الرسالة العامة، من غير كسر أي دخول. */
+    roleHint: function (nationalId, credential) {
+      var nid = String(nationalId || '').trim().toLowerCase();
+      var cred = String(credential || '');
+      if (!nid || !cred) return Promise.resolve(null);
+      if (mode === 'server') {
+        return rpc('masar_role_hint', { p_national_id: nid, p_credential: cred })
+          .then(function (r) {
+            return (r && r.role) ? { role: r.role } : null;
+          })
+          .catch(function () { return null; });
+      }
+      var d = db();
+      var prof = d.profiles.filter(function (p) { return p.national_id === nid; })[0];
+      if (prof) {
+        var acc = d.accounts.filter(function (a) { return a.id === prof.user_id; })[0];
+        if (acc && acc.pass === hash(cred)) return Promise.resolve({ role: prof.role });
+        return Promise.resolve(null);
+      }
+      var st = d.students.filter(function (v) { return v.national_id === nid; })[0];
+      if (st && st.secret === hash(cred)) return Promise.resolve({ role: 'student' });
+      return Promise.resolve(null);
     },
 
     /* ----- المشرف ----- */
@@ -631,7 +668,125 @@
       return Promise.resolve();
     },
 
+    /* المشرف يضيف طالبًا لحلقة من حلقاته مباشرة (اسم + رقم هوية
+       فريد + رمز سري ٦ أرقام + جدول اختياري بنفس شكل جداول المعلم).
+       الطالب يتربط بمعلم الحلقة: بحسابه لو موجود، وإلا برقم هويته
+       لحد ما يسجل فيلاقيه عنده. رقم مكرر يُرفض، مفيش انتقال من
+       عند المشرف. قبل تفعيل الخادم: رسالة واضحة من غير كسر. */
+    supervisorAddStudent: function (circleId, name, nationalId, secret, schedules) {
+      name = String(name || '').trim();
+      var nid = normNid(nationalId);
+      secret = String(secret || '').trim();
+      if (!name) fail('name_required');
+      if (!/^[0-9]{6}$/.test(secret)) fail('secret_must_be_6_digits');
+      if (schedules != null && !Array.isArray(schedules)) fail('invalid_schedules');
+      if (mode === 'server') {
+        return rpc('masar_supervisor_add_student', {
+          p_circle_id: circleId, p_name: name, p_national_id: nid,
+          p_secret: secret, p_schedules: schedules || null
+        }, authToken('supervisor')).then(function (r) {
+          if (r && r.error) fail(r.error);
+          return r;
+        }).catch(function (e) {
+          if (e && e.missing) fail('supervisor_student_unavailable');
+          throw e;
+        });
+      }
+      var me = requireRole('supervisor', 'supervisor');
+      var s = getSession('supervisor');
+      var d = db();
+      var c = d.circles.filter(function (v) {
+        return v.id === circleId && v.supervisor_id === s.user_id;
+      })[0];
+      if (!c) fail('circle_not_found');
+      if (d.profiles.some(function (p) { return p.national_id === nid; })) fail('national_id_taken');
+      if (d.students.some(function (st) { return st.national_id === nid; })) fail('national_id_taken');
+      var tp = d.profiles.filter(function (p) {
+        return p.national_id === c.teacher_national_id && p.role === 'teacher';
+      })[0];
+      var st = {
+        id: uid(), teacher_id: tp ? tp.user_id : null,
+        teacher_national_id: c.teacher_national_id, circle_id: c.id,
+        name: name, national_id: nid, secret: hash(secret),
+        schedules: schedules || [], failed: 0, lockedUntil: null,
+        added_by_supervisor_id: s.user_id,
+        added_by_supervisor_national_id: me.national_id,
+        archived_at: null
+      };
+      d.students.push(st);
+      saveDb(d);
+      return Promise.resolve(studentOut(st));
+    },
+
+    /* أرشفة/إلغاء أرشفة طالب أضافه المشرف الحالي بنفسه فقط.
+       ما بتعدّلش جداول ولا علامات ولا تقييم، وقابلة للرجوع. */
+    supervisorArchiveStudent: function (studentId, archived) {
+      if (mode === 'server') {
+        return rpc('masar_supervisor_archive_student', {
+          p_student_id: studentId, p_archived: !!archived
+        }, authToken('supervisor')).then(function (r) {
+          if (r && r.error) fail(r.error);
+          return r;
+        }).catch(function (e) {
+          if (e && e.missing) fail('supervisor_student_unavailable');
+          throw e;
+        });
+      }
+      requireRole('supervisor', 'supervisor');
+      var s = getSession('supervisor');
+      var d = db();
+      var st = d.students.filter(function (v) {
+        if (v.id !== studentId || v.added_by_supervisor_id !== s.user_id) return false;
+        var c = d.circles.filter(function (x) { return x.id === v.circle_id; })[0];
+        return !!c && c.supervisor_id === s.user_id;
+      })[0];
+      if (!st) fail('student_not_found');
+      st.archived_at = archived ? new Date().toISOString() : null;
+      saveDb(d);
+      return Promise.resolve(studentOut(st));
+    },
+
+    /* كشف تفعيل إضافة طالب من المشرف على الخادم (تدهور آمن) */
+    supervisorStudentPing: function () {
+      if (mode !== 'server') return Promise.resolve(true);
+      return rpc('masar_supervisor_student_ping', {}).then(function () { return true; })
+        .catch(function () { return false; });
+    },
+
     /* ----- المعلم ----- */
+    /* المعلم يعمل حلقته بنفسه: بلا مجمع وبلا مشرف. محليًا تنشأ
+       مربوطة برقم هويته فتظهر في teacherOverview ويضيف طلابه
+       عليها، وخادميًا عبر RPC masar_teacher_create_circle؛ وإن غاب
+       الـRPC تظهر رسالة عربية واضحة أن الإنشاء يحتاج تفعيلًا على
+       الخادم، لا فشل صامت ولا حلقة وهمية. */
+    teacherCreateCircle: function (name) {
+      name = String(name || '').trim();
+      if (!name) fail('circle_name_required');
+      if (mode === 'server') {
+        return rpc('masar_teacher_create_circle', {
+          p_name: name
+        }, authToken('teacher')).then(function (r) {
+          if (r && r.error) fail(r.error);
+          return Array.isArray(r) ? (r[0] || {}) : (r || {});
+        }).catch(function (e) {
+          if (e && e.missing) fail('teacher_circle_unavailable');
+          throw e;
+        });
+      }
+      var me = requireRole('teacher', 'teacher');
+      var s = getSession('teacher');
+      var d = db();
+      var c = {
+        id: uid(), complex_id: null, supervisor_id: null, name: name,
+        teacher_national_id: me.national_id, teacher_name: me.name,
+        teacher_activation_hash: null, created_by_teacher_id: s.user_id
+      };
+      d.circles.push(c); saveDb(d);
+      var out = {}; Object.keys(c).forEach(function (k) { out[k] = c[k]; });
+      out.students = [];
+      return Promise.resolve(out);
+    },
+
     teacherOverview: function () {
       if (mode === 'server') return rpc('masar_teacher_overview', {}, authToken('teacher'));
       var me = requireRole('teacher', 'teacher');
@@ -890,9 +1045,11 @@
   /* كل الدوال غير المتزامنة ترجع Promise دائمًا: أخطاء التحقق
      المتزامنة تتحول لرفض يتلقط بـ catch ويظهر رسالة داخل الصفحة. */
   ['signUp', 'signIn', 'migrateIdAccount', 'idLoginPing', 'claimProfile',
-   'registerWithId', 'loginWithId', 'myProfile', 'supervisorOverview',
+   'registerWithId', 'loginWithId', 'myProfile', 'roleHint', 'supervisorOverview',
    'createComplex', 'renameComplex', 'deleteComplex', 'createCircle',
-   'updateCircle', 'deleteCircle', 'teacherOverview', 'addStudentToCircle',
+   'updateCircle', 'deleteCircle', 'supervisorAddStudent',
+   'supervisorArchiveStudent', 'supervisorStudentPing',
+   'teacherCreateCircle', 'teacherOverview', 'addStudentToCircle',
    'moveStudent', 'setSchedules', 'changeStudentSecret', 'deleteStudent',
    'studentLogin', 'studentChangeSecret'].forEach(function (name) {
     var orig = IL[name];

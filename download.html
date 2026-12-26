@@ -1,258 +1,141 @@
 <!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>تحميل تطبيقات مسار</title>
-<meta name="description" content="حمّل تطبيقات مسار لأندرويد: مسار، ومسار للمعلم، ومسار للطالب، ومسار للمشرف. جداول حفظ ومراجعة للقرآن الكريم مع مصحف يعمل بدون إنترنت.">
+<title>تحميل تطبيق مسار</title>
+<meta name="description" content="حمّل تطبيق مسار لأندرويد: تطبيق واحد للشيخ المعلم والطالب، والدخول برقم الهوية، وكل معلم يعمل حلقته بنفسه ويضيف طلابه، مع مصحف يعمل بدون إنترنت.">
 <meta name="theme-color" content="#f7f1e1">
 <meta property="og:type" content="website">
-<meta property="og:title" content="تحميل تطبيقات مسار">
-<meta property="og:description" content="حمّل تطبيقات مسار لأندرويد: مسار، ومسار للمعلم، ومسار للطالب، ومسار للمشرف. التطبيقات كاملة صدقة عن جميع المسلمين.">
+<meta property="og:title" content="تحميل تطبيق مسار">
+<meta property="og:description" content="تطبيق واحد للشيخ المعلم والطالب، والدخول برقم الهوية، وكل معلم يعمل حلقته بنفسه ويضيف طلابه. التطبيق كاملًا صدقة عن جميع المسلمين.">
 <meta property="og:url" content="https://masar-3tt.pages.dev/download.html">
 <meta property="og:image" content="https://masar-3tt.pages.dev/icon-512.png">
-<meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="تحميل تطبيقات مسار">
-<meta name="twitter:description" content="حمّل تطبيقات مسار لأندرويد: مسار، ومسار للمعلم، ومسار للطالب، ومسار للمشرف. التطبيقات كاملة صدقة عن جميع المسلمين.">
-<meta name="twitter:image" content="https://masar-3tt.pages.dev/icon-512.png">
 <link rel="icon" href="favicon-64.png">
+<link rel="stylesheet" href="fonts.css">
 <style>
 *{box-sizing:border-box}
-body{font-family:'Noto Sans Arabic',Tahoma,sans-serif;background-color:#f7f1e1;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='72' viewBox='0 0 72 72'%3E%3Cg fill='none' stroke='%23c9a227' stroke-opacity='0.16'%3E%3Cpath d='M36 6 66 36 36 66 6 36Z'/%3E%3Cpath d='M36 18 54 36 36 54 18 36Z'/%3E%3Ccircle cx='36' cy='36' r='4'/%3E%3Cpath d='M0 0h12M60 0h12M0 72h12M60 72h12'/%3E%3C/g%3E%3C/svg%3E");
-color:#3a2a18;text-align:center;padding:36px 16px 44px;margin:0}
-.wrap{max-width:920px;margin:auto}
+body{font-family:'Noto Sans Arabic',Tahoma,sans-serif;background-color:#f7f1e1;color:#3a2a18;text-align:center;padding:36px 16px 44px;margin:0}
+.wrap{max-width:560px;margin:auto}
 .logo{width:104px;height:104px;border-radius:24px;border:2px solid #c9a227;background:#fff}
 h1{color:#5b3a1e;margin:12px 0 4px;font-size:32px}
-.sub{color:#7a6a52;margin:0 0 4px;font-size:17px}
+.sub{color:#7a6a52;margin:0 0 4px;font-size:17px;line-height:1.9}
 .orn{color:#c9a227;letter-spacing:8px;margin:10px 0 22px}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;text-align:center}
-.app-card{background:#fffdf7;border:1px solid #e3d3ac;border-radius:22px;padding:24px 18px 20px;
-box-shadow:0 8px 28px rgba(91,58,30,.12);display:flex;flex-direction:column;scroll-margin-top:16px}
-.app-card.selected{border:2px solid #c9a227;box-shadow:0 10px 34px rgba(201,162,39,.35)}
+.app-card{background:#fffdf7;border:2px solid #c9a227;border-radius:22px;padding:24px 18px 20px;box-shadow:0 10px 34px rgba(201,162,39,.30)}
 .app-card img{width:76px;height:76px;border-radius:18px;border:2px solid #c9a227;background:#fff;margin:0 auto}
-.app-card h2{color:#5b3a1e;margin:12px 0 4px;font-size:23px}
-.desc{color:#7a6a52;margin:0 0 10px;line-height:1.8;flex:1}
+.app-card h2{color:#5b3a1e;margin:12px 0 4px;font-size:24px}
+.desc{color:#7a6a52;margin:0 0 10px;line-height:1.9}
 .meta{margin:0 0 14px}
-.ver{display:inline-block;background:#f3e9cf;color:#8a6d1f;border:1px solid #c9a227;
-border-radius:999px;padding:2px 14px;font-weight:700;font-size:14px}
+.ver{display:inline-block;background:#f3e9cf;color:#8a6d1f;border:1px solid #c9a227;border-radius:999px;padding:2px 14px;font-weight:700;font-size:14px}
 .size{display:block;color:#7a6a52;font-size:13px;margin-top:6px}
-.pick{display:none;background:#c9a227;color:#3a2a18;border-radius:999px;padding:2px 14px;
-font-weight:700;font-size:13px;margin:0 auto 10px}
-.app-card.selected .pick{display:inline-block}
-button{font-family:inherit;background:linear-gradient(135deg,#6b4423,#4a2e16);color:#fdf6e0;
-border:1px solid #c9a227;padding:14px 20px;font-size:18px;font-weight:700;border-radius:14px;cursor:pointer;width:100%}
+button{font-family:inherit;background:linear-gradient(135deg,#6b4423,#4a2e16);color:#fdf6e0;border:1px solid #c9a227;padding:14px 20px;font-size:18px;font-weight:700;border-radius:14px;cursor:pointer;width:100%}
 button:disabled{opacity:.55;cursor:default}
-button.alt{background:#fffdf7;color:#5b3a1e}
-.status{display:none;margin-top:16px}
-.status.show{display:block}
+.status{display:none;margin-top:16px}.status.show{display:block}
 .bar{height:14px;background:#f3e9cf;border:1px solid #e3d3ac;border-radius:8px;overflow:hidden;margin:0 auto 8px}
 .fill{height:100%;width:0;background:#c9a227;transition:width .2s}
 .msg{margin:6px 0;line-height:1.9;font-weight:700;color:#5b3a1e}
-.msg.done{font-size:21px;color:#4a6b1e}
-.msg.err{color:#8a2f1b}
+.msg.done{font-size:21px;color:#4a6b1e}.msg.err{color:#8a2f1b}
 .hint{color:#7a6a52;font-size:14px;line-height:1.9;margin:2px 0 12px;word-break:break-all}
 .status button{margin-top:8px}
-.foot{font-size:.95rem;line-height:2.2;margin-top:28px}
-.foot a{color:#5b3a1e}
-@media(max-width:480px){h1{font-size:27px}.grid{grid-template-columns:1fr}}
+.foot{font-size:.95rem;line-height:2.2;margin-top:28px}.foot a{color:#5b3a1e}
 </style></head><body><div class="wrap">
 <img class="logo" src="icon-512.png" alt="أيقونة تطبيق مسار">
-<h1>تحميل تطبيقات مسار</h1>
-<p class="sub">اختار التطبيق المناسب ليك وحمّله لأندرويد</p>
+<h1>تحميل تطبيق مسار</h1>
+<p class="sub">تطبيق واحد للشيخ المعلم والطالب — يفتح على صفحة دخول واحدة بتبويبين، والدخول برقم الهوية</p>
 <div class="orn">✦ ✦ ✦</div>
-
-<div class="grid" id="apps">
-  <section class="app-card" id="card-normal" data-app="normal" aria-label="مسار">
-    <span class="pick">التطبيق اللي اخترته</span>
-    <img src="icon-512.png" alt="أيقونة مسار">
-    <h2>مسار</h2>
-    <p class="desc">التطبيق العادي — جداول الحفظ والمراجعة والمصحف، للطالب والحلقة.</p>
-    <p class="meta"><span class="ver" data-ver>الإصدار 1.0</span><span class="size">أندرويد • حوالي 41 ميجا</span></p>
-    <button type="button" data-dl>تحميل التطبيق</button>
-    <div class="status" aria-live="polite"></div>
-  </section>
-
-  <section class="app-card" id="card-teacher" data-app="teacher" aria-label="مسار للمعلم">
-    <span class="pick">التطبيق اللي اخترته</span>
-    <img src="icon-512.png" alt="أيقونة مسار للمعلم">
-    <h2>مسار للمعلم</h2>
-    <p class="desc">طلابك وجداولهم والصح والتقييم من مكان واحد.</p>
-    <p class="meta"><span class="ver" data-ver>الإصدار 1.2</span><span class="size">أندرويد • حوالي 41 ميجا</span></p>
-    <button type="button" data-dl>تحميل التطبيق</button>
-    <div class="status" aria-live="polite"></div>
-  </section>
-
-  <section class="app-card" id="card-student" data-app="student" aria-label="مسار للطالب">
-    <span class="pick">التطبيق اللي اخترته</span>
-    <img src="icon-512.png" alt="أيقونة مسار للطالب">
-    <h2>مسار للطالب</h2>
-    <p class="desc">جدولك ودرسك وتقييم شيخك برقم الهوية.</p>
-    <p class="meta"><span class="ver" data-ver>الإصدار 1.2</span><span class="size">أندرويد • حوالي 41 ميجا</span></p>
-    <button type="button" data-dl>تحميل التطبيق</button>
-    <div class="status" aria-live="polite"></div>
-  </section>
-
-  <section class="app-card" id="card-supervisor" data-app="supervisor" aria-label="مسار للمشرف">
-    <span class="pick">التطبيق اللي اخترته</span>
-    <img src="icon-512.png" alt="أيقونة مسار للمشرف">
-    <h2>مسار للمشرف</h2>
-    <p class="desc">متابعة المجمعات والحلقات والمعلمين والطلاب.</p>
-    <p class="meta"><span class="ver" data-ver>الإصدار 1.0</span><span class="size">أندرويد • حوالي 1 ميجا</span></p>
-    <button type="button" data-dl>تحميل التطبيق</button>
-    <div class="status" aria-live="polite"></div>
-  </section>
-</div>
-
-<p class="foot"><a href="./">الموقع</a> • <a href="https://www.facebook.com/share/1FgjKMwbrE/">فيسبوك</a> • <a href="./feedback.html">أرسل ملاحظاتك</a> • <a href="./privacy.html">سياسة الخصوصية</a></p>
+<section class="app-card" id="card-oneapp" aria-label="مسار">
+  <img src="icon-512.png" alt="أيقونة مسار">
+  <h2>مسار</h2>
+  <p class="desc">جداول الحفظ والمراجعة والمصحف كاملًا دون نت، وكل معلم يعمل حلقته بنفسه ويضيف طلابه برقم الهوية، أو «المصحف بس» للقراءة دون دخول.</p>
+  <p class="meta"><span class="ver" data-ver>الإصدار 2.0</span><span class="size">أندرويد • حوالي 41 ميجا</span></p>
+  <button type="button" data-dl>تحميل التطبيق</button>
+  <div class="status" aria-live="polite"></div>
+</section>
+<p class="foot"><a href="https://chat.whatsapp.com/KJldQEsdBGzIllCwg0umft?s=qt&p=a&iam=2" target="_blank" rel="noopener">مجموعة واتساب «تطبيق مسار»</a> • <a href="./">الموقع</a> • <a href="https://www.facebook.com/share/1FgjKMwbrE/">فيسبوك</a> • <a href="./feedback.html">أرسل ملاحظاتك</a> • <a href="./privacy.html">سياسة الخصوصية</a></p>
 </div>
 <script>
 (function(){
 'use strict';
-var APPS={
-  normal:{name:'مسار',dir:'apk',query:'?v=50',parts:467,size:42974272,
-    sha:'dc9c3b5737c7199d607c8aae195d9d512fa425012bc90fa6e5bbf5bf34de5755',
-    file:'masar-v1.0.apk',versionFile:'version.json'},
-  teacher:{name:'مسار للمعلم',dir:'apk-teacher-v54',query:'',parts:472,size:43458962,
-    sha:'a1758ad1d31be6e029dad597981e1f11990bbaa7d9b7786f132cc0f3102623b2',
-    file:'masar-teacher-v1.3-54.apk',versionFile:'version-teacher.json'},
-  student:{name:'مسار للطالب',dir:'apk-student-v54',query:'',parts:472,size:43450770,
-    sha:'5fbdaf688bdcf98f99db8e2df5687d8b2f8807b9935024de1f675a4c764edaef',
-    file:'masar-student-v1.3-54.apk',versionFile:'version-student.json'},
-  supervisor:{name:'مسار للمشرف',dir:'apk-supervisor-v5',query:'',parts:7,size:632319,
-    sha:'5136fbe74c75700ab076e14442d24f4a6e284cb50f1734ab3dfc763c1ddcd3cf',
-    file:'masar-supervisor-v1.1-5.apk',versionFile:'version-supervisor.json'}
-};
-var busy=false, savedUrl=null, savedApp=null;
-
-function card(id){return document.getElementById('card-'+id);}
-function statusBox(id){return card(id).querySelector('.status');}
-function setAllDisabled(dis){
-  var btns=document.querySelectorAll('[data-dl]');
-  for(var i=0;i<btns.length;i++) btns[i].disabled=dis;
-}
-function selectApp(id,scroll){
-  if(!APPS[id]) return;
-  var cards=document.querySelectorAll('.app-card');
-  for(var i=0;i<cards.length;i++) cards[i].classList.toggle('selected',cards[i].getAttribute('data-app')===id);
-  if(scroll) card(id).scrollIntoView({behavior:'smooth',block:'center'});
-}
-
-/* أرقام الإصدار تتحدّث من ملفات version*.json عشان ما تتقادمش */
-Object.keys(APPS).forEach(function(id){
-  fetch(APPS[id].versionFile,{cache:'no-store'}).then(function(r){
-    return r.ok?r.json():null;
-  }).then(function(v){
-    if(v&&v.version) card(id).querySelector('[data-ver]').textContent='الإصدار '+v.version;
-  }).catch(function(){});
-});
-
-/* اختيار مسبق من الرابط: download.html?app=teacher */
-var pre=new URLSearchParams(location.search).get('app');
-if(pre&&APPS[pre]) selectApp(pre,true);
-
-function fetchPart(app,i){
-  var last;
+/* تطبيق واحد فقط. عدد الأجزاء والحجم والبصمة تملؤها حزمة النشر. */
+var APP={name:'مسار',dir:'apk-oneapp-v57',query:'?v=57',parts:480,size:44185836,
+  sha:'9285df5c196667b592a84ef25b65f75310367889d246793604bf9f9aa96a0e2b',file:'masar-oneapp-v2.0-57.apk',versionFile:'version.json'};
+var busy=false, savedUrl=null;
+function card(){return document.getElementById('card-oneapp');}
+function statusBox(){return card().querySelector('.status');}
+fetch(APP.versionFile,{cache:'no-store'}).then(function(r){return r.ok?r.json():null;})
+.then(function(v){if(v&&v.version)card().querySelector('[data-ver]').textContent='الإصدار '+v.version;})
+.catch(function(){});
+function fetchPart(i){
   function attempt(n){
-    return fetch(app.dir+'/part-'+String(i).padStart(3,'0')+app.query).then(function(r){
-      if(!r.ok) throw new Error('HTTP '+r.status);
-      return r.arrayBuffer();
+    return fetch(APP.dir+'/part-'+String(i).padStart(3,'0')+APP.query).then(function(r){
+      if(!r.ok)throw new Error('HTTP '+r.status);return r.arrayBuffer();
     }).catch(function(e){
-      last=e;
-      if(n<3) return new Promise(function(res){setTimeout(res,600*n);}).then(function(){return attempt(n+1);});
-      throw last;
+      if(n<3)return new Promise(function(res){setTimeout(res,600*n);}).then(function(){return attempt(n+1);});
+      throw e;
     });
   }
   return attempt(1);
 }
-
-function saveBlob(app,url){
-  var a=document.createElement('a');
-  a.href=url; a.download=app.file;
-  document.body.appendChild(a); a.click(); a.remove();
+function saveBlob(url){
+  var a=document.createElement('a');a.href=url;a.download=APP.file;
+  document.body.appendChild(a);a.click();a.remove();
 }
-
-function showDone(id){
-  var app=APPS[id], box=statusBox(id);
-  box.className='status show';
+function showDone(){
+  var box=statusBox();box.className='status show';
   box.innerHTML='<div class="bar"><div class="fill" style="width:100%"></div></div>'+
     '<p class="msg done">تم التنزيل ✓</p>'+
-    '<p class="hint">تم تنزيل '+app.name+'. افتح ملف '+app.file+' من التنزيلات للتثبيت.</p>'+
-    '<button type="button" data-again>إعادة التنزيل</button>'+
-    '<button type="button" class="alt" data-other>اختيار تطبيق آخر</button>';
+    '<p class="hint">تم تنزيل '+APP.name+'. افتح ملف '+APP.file+' من التنزيلات للتثبيت.</p>'+
+    '<button type="button" data-again>إعادة التنزيل</button>';
   box.querySelector('[data-again]').onclick=function(){
-    if(savedUrl&&savedApp===id){ saveBlob(app,savedUrl); }
-    else { download(id); }
-  };
-  box.querySelector('[data-other]').onclick=function(){
-    box.className='status'; box.innerHTML='';
-    document.getElementById('apps').scrollIntoView({behavior:'smooth',block:'start'});
+    if(savedUrl)saveBlob(savedUrl);else download();
   };
 }
-
-function showError(id,err){
-  var box=statusBox(id);
-  box.className='status show';
+function showError(err){
+  var box=statusBox();box.className='status show';
   box.innerHTML='<p class="msg err">تعذّر إكمال التنزيل.</p>'+
-    '<p class="hint">تأكد من الإنترنت وحاول مرة أخرى.'+
-    (err&&err.message?' ('+err.message+')':'')+'</p>'+
-    '<button type="button" data-retry>إعادة المحاولة</button>'+
-    '<button type="button" class="alt" data-other>اختيار تطبيق آخر</button>';
-  box.querySelector('[data-retry]').onclick=function(){ download(id); };
-  box.querySelector('[data-other]').onclick=function(){
-    box.className='status'; box.innerHTML='';
-    document.getElementById('apps').scrollIntoView({behavior:'smooth',block:'start'});
-  };
+    '<p class="hint">تأكد من الإنترنت وحاول مرة أخرى.'+(err&&err.message?' ('+err.message+')':'')+'</p>'+
+    '<button type="button" data-retry>إعادة المحاولة</button>';
+  box.querySelector('[data-retry]').onclick=function(){download();};
 }
-
-function download(id){
-  if(busy||!APPS[id]) return;
-  var app=APPS[id], box=statusBox(id);
-  busy=true; selectApp(id,false); setAllDisabled(true);
-  if(savedUrl){ URL.revokeObjectURL(savedUrl); savedUrl=null; savedApp=null; }
+function download(){
+  if(busy)return;
+  var box=statusBox(),btn=card().querySelector('[data-dl]');
+  busy=true;btn.disabled=true;
+  if(savedUrl){URL.revokeObjectURL(savedUrl);savedUrl=null;}
   box.className='status show';
-  box.innerHTML='<div class="bar"><div class="fill"></div></div><p class="msg" data-msg>جاري تنزيل '+app.name+'... 0%</p>';
-  var fill=box.querySelector('.fill'), msg=box.querySelector('[data-msg]');
-  var parts=new Array(app.parts), done=0, next=0;
+  box.innerHTML='<div class="bar"><div class="fill"></div></div><p class="msg" data-msg>جاري تنزيل '+APP.name+'... 0%</p>';
+  var fill=box.querySelector('.fill'),msg=box.querySelector('[data-msg]');
+  var parts=new Array(APP.parts),done=0,next=0;
   function worker(){
-    if(next>=app.parts) return Promise.resolve();
+    if(next>=APP.parts)return Promise.resolve();
     var i=next++;
-    return fetchPart(app,i).then(function(buf){
-      parts[i]=buf; done++;
-      var pct=Math.round(done/app.parts*100);
+    return fetchPart(i).then(function(buf){
+      parts[i]=buf;done++;
+      var pct=Math.round(done/APP.parts*100);
       fill.style.width=pct+'%';
-      msg.textContent='جاري تنزيل '+app.name+'... '+pct+'%';
+      msg.textContent='جاري تنزيل '+APP.name+'... '+pct+'%';
       return worker();
     });
   }
-  var workers=[];
-  for(var w=0;w<6;w++) workers.push(worker());
+  var workers=[];for(var w=0;w<6;w++)workers.push(worker());
   Promise.all(workers).then(function(){
     var blob=new Blob(parts,{type:'application/vnd.android.package-archive'});
-    if(blob.size!==app.size) throw new Error('حجم الملف غير مكتمل ('+blob.size+' من '+app.size+')');
+    if(blob.size!==APP.size)throw new Error('حجم الملف غير مكتمل ('+blob.size+' من '+APP.size+')');
     msg.textContent='جاري التحقق من سلامة الملف...';
     if(window.crypto&&crypto.subtle){
-      return blob.arrayBuffer().then(function(buf){
-        return crypto.subtle.digest('SHA-256',buf);
-      }).then(function(digest){
-        var hex=Array.from(new Uint8Array(digest)).map(function(x){
-          return x.toString(16).padStart(2,'0');
-        }).join('');
-        if(hex!==app.sha) throw new Error('بصمة الملف لا تطابق النسخة الرسمية');
+      return blob.arrayBuffer().then(function(buf){return crypto.subtle.digest('SHA-256',buf);})
+      .then(function(digest){
+        var hex=Array.from(new Uint8Array(digest)).map(function(x){return x.toString(16).padStart(2,'0');}).join('');
+        if(hex!==APP.sha)throw new Error('بصمة الملف لا تطابق النسخة الرسمية');
         return blob;
       });
     }
     return blob;
   }).then(function(blob){
-    savedUrl=URL.createObjectURL(blob); savedApp=id;
-    saveBlob(app,savedUrl);
-    busy=false; setAllDisabled(false);
-    showDone(id);
-  }).catch(function(e){
-    busy=false; setAllDisabled(false);
-    showError(id,e);
+    savedUrl=URL.createObjectURL(blob);saveBlob(savedUrl);
+    busy=false;btn.disabled=false;showDone();
+  }).catch(function(err){
+    busy=false;btn.disabled=false;showError(err);
   });
 }
-
-Object.keys(APPS).forEach(function(id){
-  card(id).querySelector('[data-dl]').addEventListener('click',function(){ download(id); });
-  card(id).addEventListener('click',function(){ if(!busy) selectApp(id,false); });
-});
+card().querySelector('[data-dl]').addEventListener('click',download);
+window.__masarDownload={app:APP,download:download};
 })();
 </script></body></html>

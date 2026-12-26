@@ -4,10 +4,10 @@
 (function () {
   "use strict";
   var CFG = window.MASAR_UPDATE_CONFIG || {};
-  var CURRENT_VERSION = CFG.currentVersion || "1.0";
-  var CURRENT_CODE = Number(CFG.currentCode || 50);
-  var MANIFEST_URL = CFG.manifestUrl || "https://masar-3tt.pages.dev/version.json";
-  var DOWNLOAD_URL = CFG.downloadUrl || "https://masar-3tt.pages.dev/download.html";
+  var CURRENT_VERSION = CFG.currentVersion || "2.0";
+  var CURRENT_CODE = Number(CFG.currentCode || 52);
+  var MANIFEST_URL = CFG.manifestUrl || "version.json";
+  var DOWNLOAD_URL = CFG.downloadUrl || "download.html";
   var SNOOZE_KEY = "masar_update_snooze_v1";
   var lastInfo = null;
 

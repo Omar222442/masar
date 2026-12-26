@@ -1,1 +1,1 @@
-{"downloadUrl": "https://masar-3tt.pages.dev/download.html?app=normal", "mandatory": false, "notes": "تحديث مسار: الدخول برقم الهوية بدل الإيميل، وصفحة تحميل واحدة لكل التطبيقات.", "title": "فيه تحديث جديد لمسار", "version": "1.0", "versionCode": 50}
+{"downloadUrl": "download.html", "mandatory": false, "notes": "تحديث مسار 2.0: تطبيق واحد للشيخ المعلم والطالب، والدخول برقم الهوية، وكل معلم يعمل حلقته بنفسه ويضيف طلابه، وبياناتك تُجلب من السيرفر على طول أول ما تدخل.", "title": "فيه تحديث جديد لمسار", "version": "2.0", "versionCode": 57}

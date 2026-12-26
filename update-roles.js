@@ -1,11 +1,10 @@
 /* مسار — تنبيه تحديث داخل التطبيق/الموقع.
-   يقرأ version.json من الموقع الرئيسي؛ عند وجود إصدار أحدث تظهر رسالة
-   بزر يفتح صفحة التحميل المحدّثة. لا يفرض التحديث إلا إذا mandatory=true. */
+   يقرأ version.json من نفس الموقع؛ عند وجود إصدار أحدث تظهر رسالة. لا يفرض التحديث إلا إذا mandatory=true. */
 (function () {
   "use strict";
   var CFG = window.MASAR_UPDATE_CONFIG || {};
-  var CURRENT_VERSION = CFG.currentVersion || "1.0";
-  var CURRENT_CODE = Number(CFG.currentCode || 47);
+  var CURRENT_VERSION = CFG.currentVersion || "2.0";
+  var CURRENT_CODE = Number(CFG.currentCode || 52);
   function role() {
     if (window.MASAR_APP_MODE === "teacher" || window.MASAR_APP_MODE === "student") return window.MASAR_APP_MODE;
     if (/student\.html/.test(location.pathname)) return "student";
@@ -15,14 +14,13 @@
   function manifestUrl() {
     if (CFG.manifestUrl) return CFG.manifestUrl;
     var r = role();
-    return r ? "https://masar-3tt.pages.dev/version-" + r + ".json"
-             : "https://masar-3tt.pages.dev/version.json";
+    /* التطبيق الواحد (تجريبي): فحص التحديث من نفس الموقع التجريبي */
+    return "version.json";
   }
   function downloadUrl() {
     if (CFG.downloadUrl) return CFG.downloadUrl;
     var r = role();
-    return r ? "https://masar-3tt.pages.dev/download-" + r + ".html"
-             : "https://masar-3tt.pages.dev/download.html";
+    return "download.html";
   }
   var SNOOZE_KEY = "masar_update_snooze_v1";
   var lastInfo = null;
@@ -47,7 +45,7 @@
     return {
       version: "1.1", versionCode: CURRENT_CODE + 1, mandatory: false,
       title: "فيه تحديث جديد لمسار 🌿",
-      notes: "رسالة تجريبية: لما ينزل إصدار جديد هتظهر الرسالة دي، ودوس «حدّث الآن» يوديك لصفحة التحميل المحدّثة.",
+      notes: "رسالة تجريبية: لما ينزل إصدار جديد هتظهر الرسالة دي، ودوس «حدّث الآن» يوديك لصفحة دخول مسار.",
       downloadUrl: downloadUrl()
     };
   }

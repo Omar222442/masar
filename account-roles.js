@@ -303,8 +303,8 @@
   function updateStatus() {
     var s = session();
     if (chip) chip.textContent = s
-      ? ("👤 " + (nidFromSession(s) || "حسابي") + (isPending() ? " • بانتظار النت ⏳" : " • متزامن ✓"))
-      : "👤 ضيف — سجّل الدخول";
+      ? ("✦ " + (nidFromSession(s) || "حسابي") + (isPending() ? " • بانتظار النت ⏳" : " • متزامن ✓"))
+      : "✦ ضيف — سجّل الدخول";
     setSyncNote(statusText());
   }
   function setMsg(t, ok) {
@@ -358,6 +358,8 @@
         lsDel(SKEY); render();
         api("/auth/v1/logout", { method: "POST" }, t).catch(function () {});
         setMsg("تم تسجيل الخروج، وبياناتك باقية على هذا الجهاز.", true);
+        /* بوابة دخول المعلم/المشرف ترجع بعد الخروج */
+        try { window.dispatchEvent(new CustomEvent("masar:logout")); } catch (e) {}
       };
     } else {
       box.innerHTML =

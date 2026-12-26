@@ -19,20 +19,19 @@ export default {
     const url = new URL(request.url);
     const p = url.pathname;
 
-    // APK parts: stored base64 on GitHub, served binary here.
-    const apk = p.match(/^\/apk\/part-(\d{3})$/);
+    // One-app APK parts: stored base64 on GitHub, served binary here.
+    const apk = p.match(/^\/apk-oneapp-(v\d+)\/part-(\d{3})$/);
     if (apk) {
-      const bytes = await fetchB64('/apk-b64/part-' + apk[1] + '.b64');
+      const bytes = await fetchB64('/apk-oneapp-' + apk[1] + '-b64/part-' + apk[2] + '.b64');
       if (!bytes) return new Response('not found', {status: 404});
       return new Response(bytes, {headers: {'Content-Type': 'application/octet-stream', 'Cache-Control': 'public, max-age=86400'}});
     }
 
-    // Role APK parts (teacher/student/supervisor): base64 on GitHub, binary here.
-    const roleApk = p.match(/^\/(apk-(?:teacher|student)-v54|apk-supervisor-v5)\/part-(\d{3})$/);
-    if (roleApk) {
-      const bytes = await fetchB64('/' + roleApk[1] + '-b64/part-' + roleApk[2] + '.b64');
-      if (!bytes) return new Response('not found', {status: 404});
-      return new Response(bytes, {headers: {'Content-Type': 'application/octet-stream', 'Cache-Control': 'public, max-age=86400'}});
+    // Old per-role download links -> the one download page.
+    if (p === '/download-teacher.html' || p === '/download-student.html' ||
+        p === '/download-supervisor.html' || p === '/download-teacher' ||
+        p === '/download-student' || p === '/download-supervisor') {
+      return Response.redirect(url.origin + '/download.html', 301);
     }
 
     // Mushaf fonts: stored base64 on GitHub, served binary here.
@@ -78,13 +77,10 @@ export default {
     let cache = null;
     if (p === '/' || p === '/index.html' || p === '/feedback' || p === '/feedback.html' ||
         p === '/privacy' || p === '/privacy.html' || p === '/manifest.webmanifest' ||
-        p === '/teacher.html' || p === '/student.html' || p === '/supervisor.html' ||
-        p === '/version.json' || p === '/version-teacher.json' ||
-        p === '/version-student.json' || p === '/version-supervisor.json') {
+        p === '/teacher.html' || p === '/student.html' ||
+        p === '/version.json') {
       cache = 'no-cache, must-revalidate';
-    } else if (p === '/download' || p === '/download.html' || p === '/sw.js' ||
-        p === '/download-teacher.html' || p === '/download-student.html' ||
-        p === '/download-supervisor.html') {
+    } else if (p === '/download' || p === '/download.html' || p === '/sw.js') {
       cache = 'no-cache, no-store, must-revalidate';
     }
     if (cache) {

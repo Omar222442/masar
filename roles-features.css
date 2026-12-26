@@ -34,3 +34,49 @@ body.rf-tasmee-hide #mushafPageCard{filter:blur(14px);pointer-events:none;user-s
   body.rf-printing .rf-overlay{display:block!important;position:static;padding:0;background:#fff}
   body.rf-printing .rf-noprint{display:none!important}
 }
+/* قسم المشرف: مجمعات/حلقات/تقارير/إضافة طالب — عاجي/بني/ذهبي */
+.sup-tabs{display:flex;gap:6px;margin:0 0 12px;flex-wrap:wrap}
+.sup-tabs button{flex:1;min-width:76px;padding:11px 6px;border-radius:12px;border:1.5px solid #c9a227;background:#fffdf6;color:#6b5636;font:inherit;font-weight:700;cursor:pointer}
+.sup-tabs button.on{background:#5c3d2e;color:#fff8e7;border-color:#5c3d2e}
+.sup-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0}
+.sup-stat{background:#fffdf6;border:1.5px solid #c9a227;border-radius:14px;padding:12px 4px;text-align:center}
+.sup-stat b{display:block;font-size:1.4rem;color:#5c3d2e}
+.sup-stat span{font-size:.78rem;color:#6b5636}
+.sup-h{color:#5c3d2e;margin:18px 0 10px}
+.sup-click{cursor:pointer}
+.sup-bar{height:10px;background:#e8d5a3;border-radius:6px;overflow:hidden;margin-top:10px}
+.sup-bar i{display:block;height:100%;background:#c19a3d}
+.sup-pills{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
+.sup-pill{font-size:.78rem;border-radius:16px;padding:3px 12px;font-weight:700}
+.sup-pill.ok{background:#e6efdd;color:#4d7c3a}
+.sup-pill.late{background:#f6e3da;color:#a34a2a}
+.sup-pill.mid{background:#e8d5a3;color:#5c3d2e}
+.sup-srow{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #e7dcc4;flex-wrap:wrap}
+.sup-srow:last-child{border-bottom:none}
+.sup-srow .sup-nm{flex:1;font-weight:600;color:#4a3220;min-width:140px}
+.sup-small{padding:8px 14px!important;font-size:.88rem}
+.sup-danger{color:#a34a2a!important;border-color:#a34a2a!important}
+body.rf-contrast .sup-stat,body.rf-contrast .sup-tabs button{border-color:#8a6d1f;border-width:2px}
+/* بوابة الدخول أول شاشة + «المصحف بس» — عاجي/بني/ذهبي، بلا أزرق */
+.gate-overlay{z-index:9650}
+.gate-wrap{max-width:520px}
+.gate-brand{text-align:center;margin:8px 0 10px;color:#5c3d2e}
+.gate-brand img{width:62px;height:62px;object-fit:contain}
+.gate-brand h2{margin:4px 0 2px;font-size:1.45rem}
+.gate-overlay .rf-card input{padding:9px 12px;margin:4px 0}
+.gate-overlay .rf-note{line-height:1.65}
+.gate-mushaf{border-width:2px;text-align:center}
+.gate-mushaf .btn{width:100%;padding:14px;font-size:1.05rem}
+.rf-circle-hero{border-width:2.5px;background:#fff8e7;text-align:center}
+.rf-hero-label{margin:0;color:#8a6d1f;font-weight:800}
+.rf-hero-name{font-size:1.9rem;margin:4px 0 8px;color:#5c3d2e}
+.rf-hero-line{font-size:1.12rem;margin:4px 0;color:#4a3220}
+.rf-circle-hero .rf-notes{text-align:right}
+.mushaf-only-bar{position:fixed;inset:0 0 auto 0;z-index:9700;background:#5c3d2e;color:#fff8e7;border-bottom:2px solid #c9a227;padding:10px 14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.mushaf-only-bar span{flex:1;font-weight:700;min-width:160px}
+body.mushaf-only{padding-top:64px}
+body.mushaf-only #bottomNav,body.mushaf-only #stuBottomNav,body.mushaf-only .app-header,
+body.mushaf-only #btnMpSetStart,body.mushaf-only #btnMpBookmark,body.mushaf-only #acctChip{display:none!important}
+body.mushaf-only [data-s="mushaf"]{display:block!important}
+
+input[type=range]{accent-color:#b98a2f}

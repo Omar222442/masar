@@ -1,4 +1,6 @@
-/* مسار 1.2 — ميزات المعلم والطالب.
+/* مسار — ميزات المعلم والطالب + بوابة الدخول و«المصحف بس».
+   قسم المشرف ملغي حاليًا وكوده خامد غير معروض ولا مدخل له في
+   التنقل أو القوائم، وكل معلم يعمل حلقته بنفسه ويضيف طلابه.
    تعمل قبل تشغيل SQL الميزات: الملاحظات والتقييم والنسخ داخل جداول
    الطالب الحالية (نفس الخادم/التخزين)، والأرشفة محلية إن غاب RPC.
    إن فُعّلت ميزات الخادم (masar_features_ping) تُسجَّل الأحداث أيضًا
@@ -400,8 +402,8 @@
     };
   }
 
-  /* حلقات المعلم عبر ربط رقم الهوية (المشرف/المجمعات):
-     الدخول والتسجيل برقم هوية المعلم فقط، في خطوة واحدة. */
+  /* حلقات المعلم: يعمل حلقته بنفسه ويضيف طلابه، والدخول والتسجيل
+     برقم هوية المعلم فقط، في خطوة واحدة ودون أي شرط مسبق. */
   var rfNotice = "";
   function circlesPanel() {
     var IL = window.MasarIdLink;
@@ -425,11 +427,19 @@
       return IL.myProfile("teacher").then(function (prof) {
         if (!prof) return circlesClaim(p);
         if (prof.role !== "teacher") {
+          var isSup = prof.role === "supervisor";
           p.querySelector(".rf-card").innerHTML =
-            '<h3>الحساب ده مش حساب معلم</h3><p class="rf-note">الحساب مربوط بدور تاني في المنظومة. سجّل الخروج وادخل برقم هوية المعلم.</p>' +
-            '<div class="rf-row"><button type="button" class="btn btn-outline" id="rfIlOut">تسجيل الخروج</button></div>';
+            (isSup
+              ? '<h3>قسم المشرف غير متاح حاليًا</h3>' +
+                '<p class="rf-note">الحساب ده حساب مشرف قديم، وقسم المشرف غير متاح حاليًا في التطبيق. رقم الهوية فريد فما ينفعش تعمل حساب معلم تاني بنفس الرقم؛ اعمل حساب معلم جديدًا برقم هوية غير مستخدم لو عايز تشتغل كمعلم وتعمل حلقتك بنفسك.</p>'
+              : '<h3>ده حساب ' + (ROLE_AR_INDEF[prof.role] || "تاني") + '، ادخل من تبويب ' + (ROLE_AR[prof.role] || "دورك") + '</h3>' +
+                '<p class="rf-note">الحساب ده موجود عند ' + (ROLE_AR_PL[prof.role] || "دور تاني") +
+                '، ورقم الهوية فريد فما ينفعش تعمل حساب معلم تاني بنفس الرقم. يا إما تنشئ حساب معلم جديد برقم هوية غير مستخدم وتعمل حلقتك بنفسك، يا إما تدخل بدورك الصحيح بتبديل التبويب في صفحة الدخول.</p>' +
+                '<div class="rf-row"><a class="btn btn-outline" style="text-align:center;text-decoration:none" href="' +
+                roleEntryUrl(prof.role) + '">الدخول بدوري الصحيح من نفس التطبيق</a></div>') +
+            '<div class="rf-row"><button type="button" class="btn btn-outline" id="rfIlOut">رجوع لصفحة الدخول</button></div>';
           p.querySelector("#rfIlOut").onclick = function () {
-            IL.signOut("teacher").then(function () { circlesPanel(); });
+            gateLogout();
           };
           return;
         }
@@ -445,19 +455,18 @@
     p.querySelector(".rf-card").innerHTML =
       "<h3>دخول المعلم برقم الهوية</h3>" +
       (err ? '<p class="rf-msg rf-err">' + esc(err) + "</p>" : "") +
-      '<p class="rf-note">المشرف بيضيف رقم هويتك على حلقتك الأول، وانت تسجل برقم هويتك فتلاقي حلقاتك جاهزة.</p>' +
+      '<p class="rf-note">عندك حساب؟ سجل الدخول برقم هويتك وكلمة المرور. أول مرة: إنشاء حساب باسمك ورقم هويتك وكلمة سر جديدة، وبعدها اعمل حلقتك بنفسك وضيف طلابك.</p>' +
       '<label class="rf-note">رقم هوية المعلم</label><input id="rfIlNid" inputmode="numeric" autocomplete="off" dir="ltr" style="text-align:left">' +
       '<label class="rf-note">اسم المعلم (عند التسجيل أول مرة)</label><input id="rfIlName" autocomplete="off">' +
-      '<label class="rf-note">كود التفعيل (لو المشرف سلّمه لك)</label><input id="rfIlAct" autocomplete="off">' +
-      '<p class="rf-note">لو المشرف حط كود تفعيل لحلقتك، اكتبه هنا وانت بتسجل أول مرة. لو ما سلّمكش كود، سيبه فاضي.</p>' +
       '<label class="rf-note">كلمة السر</label><input id="rfIlPass" type="password" autocomplete="current-password">' +
       '<div class="rf-row"><button type="button" class="btn btn-primary" id="rfIlIn">دخول</button>' +
-      '<button type="button" class="btn btn-outline" id="rfIlUp">تسجيل حساب معلم جديد</button></div>' +
+      '<button type="button" class="btn btn-outline" id="rfIlUp">إنشاء حساب</button></div>' +
+      '<div class="rf-row"><button type="button" class="btn btn-outline" id="rfIlMushaf">المصحف بس — قراءة فقط دون دخول</button></div>' +
       '<div class="rf-msg" id="rfIlMsg"></div>';
     function go(up) {
       var nid = p.querySelector("#rfIlNid").value,
           name = p.querySelector("#rfIlName").value,
-          act = p.querySelector("#rfIlAct").value,
+          act = "",
           pass = p.querySelector("#rfIlPass").value;
       var m = p.querySelector("#rfIlMsg");
       pmsg(m, "لحظة…");
@@ -472,6 +481,9 @@
     }
     p.querySelector("#rfIlIn").onclick = function () { go(false); };
     p.querySelector("#rfIlUp").onclick = function () { go(true); };
+    p.querySelector("#rfIlMushaf").onclick = function () {
+      mushafOnly(function () { circlesPanel(); });
+    };
   }
   function circlesClaim(p) {
     /* استكمال فقط: جلسة موجودة ولسه ما اتربطتش برقم هوية */
@@ -479,10 +491,9 @@
     var sess = IL.getSession("teacher") || {};
     p.querySelector(".rf-card").innerHTML =
       "<h3>استكمال بيانات حسابك</h3>" +
-      '<p class="rf-note">اكتب اسمك ورقم هويتك زي ما المشرف كتبه على حلقتك، وهتلاقي حلقاتك وطلابها جاهزين.</p>' +
+      '<p class="rf-note">اكتب اسمك ورقم هويتك عشان تكمل حسابك، وبعدها اعمل حلقتك بنفسك وضيف طلابك.</p>' +
       '<label class="rf-note">اسم المعلم</label><input id="rfIlName" autocomplete="off">' +
       '<label class="rf-note">رقم هوية المعلم</label><input id="rfIlNid" inputmode="numeric" autocomplete="off" dir="ltr" style="text-align:left" value="' + esc(sess.national_id || "") + '">' +
-      '<label class="rf-note">كود التفعيل (لو المشرف سلّمه لك)</label><input id="rfIlAct" autocomplete="off">' +
       '<div class="rf-row"><button type="button" class="btn btn-primary" id="rfIlClaim">حفظ والدخول</button>' +
       '<button type="button" class="btn btn-outline" id="rfIlOut">تسجيل الخروج</button></div>' +
       '<div id="rfMigBox" style="display:none">' +
@@ -492,7 +503,7 @@
       '<div class="rf-msg" id="rfIlMsg"></div>';
     p.querySelector("#rfIlClaim").onclick = function () {
       IL.claimProfile("teacher", p.querySelector("#rfIlNid").value,
-          p.querySelector("#rfIlName").value, p.querySelector("#rfIlAct").value)
+          p.querySelector("#rfIlName").value, "")
         .then(function () { circlesPanel(); })
         .catch(function (e) {
           pmsg(p.querySelector("#rfIlMsg"), IL.errAr(e), true);
@@ -511,49 +522,695 @@
         .catch(function (e) { pmsg(p.querySelector("#rfIlMsg"), IL.errAr(e), true); });
     };
     p.querySelector("#rfIlOut").onclick = function () {
-      IL.signOut("teacher").then(function () { circlesPanel(); });
+      gateLogout();
     };
   }
   function circlesView(p, ov, mode) {
     var circles = ov.circles || [];
+    /* المعلم يعمل حلقته بنفسه (أكثر من حلقة)، وكل حلقة تعرض
+       طلابها ونموذج إضافة طالب لها. لا مشرف ولا مجمع في العرض. */
     var html = (rfNotice ? '<div class="rf-card"><p class="rf-msg">' + esc(rfNotice) + "</p></div>" : "") +
-      '<div class="rf-card"><h3>' + esc(ov.profile.name || "المعلم") + '</h3>' +
-      '<p class="rf-note">رقم الهوية: <span dir="ltr">' + esc(ov.profile.national_id) + "</span>" +
+      '<p class="rf-note">أهلًا، <b>' + esc(ov.profile.name || "المعلم") + "</b> · رقم الهوية: " +
+      '<span dir="ltr">' + esc(ov.profile.national_id) + "</span>" +
       (mode === "trial" ? " — وضع تجريبي محلي" : "") + "</p>" +
-      '<div class="rf-row"><button type="button" class="btn btn-outline" id="rfIlLogout">تسجيل الخروج من حلقاتي</button></div></div>';
-    if (!circles.length) html += '<div class="rf-card"><p class="rf-note">لا توجد حلقات مربوطة برقم هويتك بعد. المشرف ينشئ الحلقة ويكتب رقم هويتك عليها.</p></div>';
+      '<div class="rf-card"><h3>إنشاء حلقة جديدة</h3>' +
+      '<p class="rf-note">اعمل حلقتك بنفسك، وتقدر تعمل أكثر من حلقة وتضيف طلاب كل حلقة عليها.</p>' +
+      '<label class="rf-note">اسم الحلقة</label><input id="rfNewCircleName" autocomplete="off">' +
+      '<div class="rf-row"><button type="button" class="btn btn-primary" id="rfCreateCircle">إنشاء حلقة جديدة</button></div>' +
+      '<div class="rf-msg" id="rfCreateCircleMsg"></div></div>';
+    if (!circles.length) html += '<div class="rf-card"><p class="rf-note">لسه ما عملتش حلقات. اعمل أول حلقة بنفسك من فوق، وبعدها ضيف طلابك عليها برقم هوية كل طالب.</p></div>';
     circles.forEach(function (c) {
-      html += '<div class="rf-card"><h3>' + esc(c.name) + "</h3>" +
-        '<p class="rf-note">' + (c.complex_name ? "المجمع: " + esc(c.complex_name) + " — " : "") +
-        (c.supervisor_name ? "المشرف: " + esc(c.supervisor_name) + " — " : "") + c.students.length + " طالب</p>" +
-        (c.students.length ? '<ul class="rf-notes">' + c.students.map(function (st) { return "<li>" + esc(st.name) + ' — <span dir="ltr">' + esc(st.national_id) + "</span></li>"; }).join("") + "</ul>" : '<p class="rf-note">لا يوجد طلاب في الحلقة بعد.</p>') +
+      html += '<div class="rf-card rf-circle-hero" data-circle="' + esc(c.id) + '">' +
+        '<p class="rf-hero-label">حلقتك</p><h3 class="rf-hero-name">' + esc(c.name) + "</h3>" +
+        '<p class="rf-note">' + c.students.length + " طالب في الحلقة</p>" +
+        (c.students.length ? '<ul class="rf-notes">' + c.students.map(function (st) { return "<li>" + esc(st.name) + ' — <span dir="ltr">' + esc(st.national_id) + "</span></li>"; }).join("") + "</ul>" : '<p class="rf-note">لا يوجد طلاب في الحلقة بعد. ضيف أول طالب من تحت برقم هويته.</p>') +
+        '<h3>إضافة طالب برقم هويته داخل الحلقة</h3>' +
+        '<label class="rf-note">اسم الطالب</label><input class="rfCircleStuName" autocomplete="off">' +
+        '<label class="rf-note">رقم هوية الطالب</label><input class="rfCircleStuNid" inputmode="numeric" autocomplete="off">' +
+        '<label class="rf-note">رمز سري ٦ أرقام</label><input class="rfCircleStuSecret" inputmode="numeric" maxlength="6" autocomplete="off">' +
+        '<div class="rf-row"><button type="button" class="btn btn-primary rfCircleAdd" data-circle-id="' + esc(c.id) + '">إضافة الطالب للحلقة</button></div>' +
+        '<div class="rf-msg rfCircleMsg"></div>' +
         "</div>";
     });
-    if (circles.length) {
-      html += '<div class="rf-card"><h3>إضافة طالب برقم هويته داخل حلقة</h3>' +
-        '<label class="rf-note">الحلقة</label><select id="rfCircleSel">' +
-        circles.map(function (c) { return '<option value="' + esc(c.id) + '">' + esc(c.name) + "</option>"; }).join("") + "</select>" +
-        '<label class="rf-note">اسم الطالب</label><input id="rfCircleStuName">' +
-        '<label class="rf-note">رقم هوية الطالب</label><input id="rfCircleStuNid" inputmode="numeric">' +
-        '<label class="rf-note">رمز سري ٦ أرقام</label><input id="rfCircleStuSecret" inputmode="numeric" maxlength="6">' +
-        '<div class="rf-row"><button type="button" class="btn btn-primary" id="rfCircleAdd">إضافة الطالب للحلقة</button></div>' +
-        '<div class="rf-msg" id="rfCircleMsg"></div></div>';
-    }
+    html += '<div class="rf-row"><button type="button" class="btn btn-outline" id="rfIlLogout">تسجيل الخروج</button></div>';
     p.querySelector(".rf-wrap").innerHTML = '<div class="rf-head"><h2>حلقاتي</h2><button type="button" class="btn btn-outline" id="rfClose2">رجوع</button></div>' + html;
     rfNotice = "";
     p.querySelector("#rfClose2").onclick = closePanel;
     var lo = p.querySelector("#rfIlLogout");
     if (lo) lo.onclick = function () {
-      window.MasarIdLink.signOut("teacher").then(function () { circlesPanel(); });
+      gateLogout();
     };
-    var add = p.querySelector("#rfCircleAdd");
-    if (add) add.onclick = function () {
-      window.MasarIdLink.addStudentToCircle(
-        p.querySelector("#rfCircleSel").value, p.querySelector("#rfCircleStuName").value,
-        p.querySelector("#rfCircleStuNid").value, p.querySelector("#rfCircleStuSecret").value)
-        .then(function () { pmsg(p.querySelector("#rfCircleMsg"), "تمت إضافة الطالب للحلقة ✓"); circlesPanel(); refreshTeacher(); })
-        .catch(function (e) { pmsg(p.querySelector("#rfCircleMsg"), window.MasarIdLink.errAr(e), true); });
+    var createBtn = p.querySelector("#rfCreateCircle");
+    if (createBtn) createBtn.onclick = function () {
+      var name = p.querySelector("#rfNewCircleName").value.trim();
+      var m = p.querySelector("#rfCreateCircleMsg");
+      if (!name) { pmsg(m, "اكتب اسم الحلقة الأول.", true); return; }
+      createBtn.disabled = true;
+      pmsg(m, "لحظة…");
+      window.MasarIdLink.teacherCreateCircle(name)
+        .then(function () { rfNotice = "تم إنشاء الحلقة ✓ ضيف طلابك عليها من تحت."; circlesPanel(); })
+        .catch(function (e) { createBtn.disabled = false; pmsg(m, window.MasarIdLink.errAr(e), true); });
     };
+    p.querySelectorAll(".rfCircleAdd").forEach(function (add) {
+      add.onclick = function () {
+        var card = add.closest("[data-circle]");
+        var m = card.querySelector(".rfCircleMsg");
+        add.disabled = true;
+        window.MasarIdLink.addStudentToCircle(
+          add.dataset.circleId, card.querySelector(".rfCircleStuName").value,
+          card.querySelector(".rfCircleStuNid").value, card.querySelector(".rfCircleStuSecret").value)
+          .then(function () { rfNotice = "تمت إضافة الطالب للحلقة ✓"; circlesPanel(); refreshTeacher(); })
+          .catch(function (e) { add.disabled = false; pmsg(m, window.MasarIdLink.errAr(e), true); });
+      };
+    });
+  }
+
+  /* ================= المشرف =================
+     كل مزايا العادي شغالة في الصفحة نفسها، وده قسم الدور الزيادة
+     بس: مجمعات ← حلقات ← معلم ← طلاب، تقارير قراءة فقط، وإضافة
+     طالب للحلقة مباشرة. لا قسم معلم ولا طالب هنا. */
+  var supProfile = null, supData = null, supMode = null;
+  var supView = "home", supComplex = null, supCircle = null;
+  var supEditId = null, supReportScope = "all", supNotice = null;
+  var supPanelEl = null;
+
+  function supIL() { return window.MasarIdLink; }
+  function supAgg(students) {
+    var IL = supIL();
+    var pcts = students.map(function (s) { return IL.progressOf(s.schedules); });
+    var withTotal = pcts.filter(function (p) { return p.total > 0; });
+    var avg = withTotal.length ? Math.round(withTotal.reduce(function (a, p) { return a + p.pct; }, 0) / withTotal.length) : 0;
+    return { n: students.length, avg: avg,
+      ok: pcts.filter(function (p) { return p.total && p.pct >= 70; }).length,
+      late: pcts.filter(function (p) { return p.total && p.pct < 40; }).length };
+  }
+  function supComplexStudents(x) {
+    var out = []; x.circles.forEach(function (c) { out = out.concat(c.students); }); return out;
+  }
+  function supPills(a) {
+    return '<div class="sup-bar"><i style="width:' + a.avg + '%"></i></div>' +
+      '<div class="sup-pills"><span class="sup-pill mid">التقدم ' + a.avg + '٪</span>' +
+      '<span class="sup-pill ok">متقدم ' + a.ok + '</span>' +
+      '<span class="sup-pill late">متأخر ' + a.late + '</span></div>';
+  }
+  function supGetComplex() {
+    return supData ? supData.complexes.filter(function (x) { return x.id === supComplex; })[0] : null;
+  }
+  function supGetCircle() {
+    var x = supGetComplex(); if (!x) return null;
+    return x.circles.filter(function (c) { return c.id === supCircle; })[0];
+  }
+  function supTeacherLabel(c) {
+    var name = c.teacher_name ? esc(c.teacher_name) : "معلم الحلقة";
+    return name + ' · رقم الهوية: <span dir="ltr">' + esc(c.teacher_national_id) + "</span>" +
+      (c.teacher_claimed ? "" : " · لسه ما عملش حسابه");
+  }
+  function supStudentPill(st) {
+    if (st.archived_at) return '<span class="sup-pill mid">مؤرشف</span>';
+    var p = supIL().progressOf(st.schedules);
+    if (!p.total) return '<span class="sup-pill mid">لسه مفيش جدول</span>';
+    return '<span class="sup-pill ' + (p.pct >= 70 ? "ok" : (p.pct < 40 ? "late" : "mid")) + '">' +
+      (p.pct >= 70 ? "متقدم" : (p.pct >= 40 ? "متوسط" : "متأخر")) + " " + p.pct + "٪ (" + p.done + "/" + p.total + ")</span>" +
+      (p.lastEval ? '<span class="sup-pill mid">التقييم: ' + esc(p.lastEval) + "</span>" : "");
+  }
+  function supTrialBar() {
+    if (supMode !== "trial") return "";
+    return '<div class="rf-card"><p class="rf-note"><b>وضع تجريبي محلي:</b> الربط شغال على هذا الجهاز فقط بنفس القواعد، والربط على الخادم يشتغل بعد تشغيل ملف SQL مرة واحدة في Supabase.</p></div>';
+  }
+  function supTabs() {
+    if (!supProfile || supProfile.role !== "supervisor") return "";
+    var tabs = [["home", "الرئيسية"], ["complexes", "المجمعات"], ["reports", "التقارير"], ["more", "حسابي"]];
+    var cur = supView;
+    if (["complex", "circle", "editComplex", "editCircle", "addStudent"].indexOf(cur) >= 0) cur = "complexes";
+    return '<div class="sup-tabs rf-noprint">' + tabs.map(function (t) {
+      return '<button type="button" data-sup="tab" data-tab="' + t[0] + '"' +
+        (cur === t[0] ? ' class="on"' : "") + ">" + t[1] + "</button>";
+    }).join("") + "</div>";
+  }
+  function supRender(html) {
+    if (!supPanelEl) return;
+    var notice = supNotice;
+    supNotice = null;
+    supPanelEl.querySelector(".rf-wrap").innerHTML =
+      '<div class="rf-head"><h2>مجمعاتي</h2>' +
+      '<button type="button" class="btn btn-outline rf-noprint" data-sup="close">رجوع</button></div>' +
+      supTabs() + supTrialBar() +
+      (notice ? '<div class="rf-card"><p class="rf-msg' + (notice.ok ? "" : " rf-err") + '">' + esc(notice.text) + "</p></div>" : "") +
+      '<div id="supMsg"></div>' + html;
+    window.scrollTo(0, 0);
+    bindPrefs(supPanelEl);
+  }
+  function supMsg(text, err) {
+    var m = supPanelEl && supPanelEl.querySelector("#supMsg");
+    if (m) m.innerHTML = '<div class="rf-card"><p class="rf-msg' + (err ? " rf-err" : "") + '">' + esc(text) + "</p></div>";
+  }
+  function supBusy(btn, on) {
+    if (!btn) return;
+    btn.disabled = !!on;
+    if (on) { btn.dataset.old = btn.textContent; btn.textContent = "لحظة…"; }
+    else if (btn.dataset.old) btn.textContent = btn.dataset.old;
+  }
+  function supVal(id) {
+    var el = supPanelEl && supPanelEl.querySelector("#" + id);
+    return el ? el.value : "";
+  }
+
+  function supervisorPanel() {
+    if (!supIL()) { openPanel("مجمعاتي", '<div class="rf-card"><p class="rf-note">ربط المجمعات غير متاح في هذه النسخة.</p></div>'); return; }
+    supPanelEl = openPanel("مجمعاتي", '<div class="rf-card"><p class="rf-note">جاري تحميل مجمعاتك…</p></div>');
+    supPanelEl.addEventListener("click", supClick);
+    supPanelEl.addEventListener("change", supChange);
+    supBoot();
+  }
+  function supBoot() {
+    var IL = supIL();
+    IL.detect().then(function (mode) {
+      supMode = mode;
+      /* جلسة حساب المشرف الحالية (دخول الإعدادات برقم الهوية) تُستخدم
+         كما هي من غير دخول ثانٍ، ومن غير أي بيانات دخول زائدة. */
+      var s = S() && S().session();
+      var ilSess = IL.getSession("supervisor");
+      if (mode === "server" && s && s.access_token &&
+          (!ilSess || !ilSess.access_token || ilSess.user_id !== (s.user && s.user.id))) {
+        try {
+          sessionStorage.setItem("masar_il_session_supervisor", JSON.stringify({
+            access_token: s.access_token, refresh_token: s.refresh_token || null,
+            user_id: s.user && s.user.id,
+            national_id: s.national_id || (ilSess && ilSess.national_id) || null
+          }));
+        } catch (e) {}
+      }
+      if (!IL.getSession("supervisor")) { supProfile = null; supData = null; return supAuthView(); }
+      return IL.myProfile("supervisor").then(function (p) {
+        supProfile = p;
+        if (!p) return supClaimView();
+        if (p.role !== "supervisor") return supWrongRoleView();
+        return supRefresh();
+      }).catch(function (e) {
+        IL.signOut("supervisor").then(function () { supProfile = null; supData = null; supAuthView(IL.errAr(e)); });
+      });
+    });
+  }
+  function supRefresh() {
+    return supIL().supervisorOverview().then(function (d) {
+      supData = d; supProfile = d.profile;
+      supDraw();
+    }).catch(function (e) {
+      supData = null;
+      supRender('<div class="rf-card"><p class="rf-note">تعذر تحميل مجمعاتك.</p></div>');
+      supMsg(supIL().errAr(e), true);
+    });
+  }
+  function supDraw() {
+    if (!supData) { supRender('<div class="rf-card"><p class="rf-note">جارٍ التحميل…</p></div>'); return; }
+    if (supView === "complex" && !supGetComplex()) supView = "complexes";
+    if ((supView === "circle" || supView === "addStudent") && !supGetCircle()) supView = "complex";
+    ({ home: supHomeView, complexes: supComplexesView, complex: supComplexView,
+       circle: supCircleView, reports: supReportsView, more: supMoreView,
+       editComplex: supEditComplexView, editCircle: supEditCircleView,
+       addStudent: supAddStudentView }[supView] || supHomeView)();
+  }
+
+  /* ---------- الدخول وربط رقم الهوية ---------- */
+  function supAuthView(err) {
+    supView = "auth";
+    supRender(
+      '<div class="rf-card"><h3>دخول المشرف</h3>' +
+      (err ? '<p class="rf-msg rf-err">' + esc(err) + "</p>" : "") +
+      '<p class="rf-note">الدخول برقم هويتك وكلمة السر فقط.</p>' +
+      '<label class="rf-note">رقم هوية المشرف</label><input id="supNid" inputmode="numeric" autocomplete="off" dir="ltr" style="text-align:left">' +
+      '<label class="rf-note">اسم المشرف (عند إنشاء حساب جديد)</label><input id="supName" autocomplete="off">' +
+      '<label class="rf-note">كلمة السر</label><input id="supPass" type="password" autocomplete="current-password">' +
+      '<div class="rf-row"><button type="button" class="btn btn-primary" data-sup="login">دخول</button>' +
+      '<button type="button" class="btn btn-outline" data-sup="register">إنشاء حساب مشرف جديد</button></div>' +
+      '<div class="rf-row"><button type="button" class="btn btn-outline" data-sup="mushafOnly">المصحف بس — قراءة فقط دون دخول</button></div></div>' +
+      '<div class="rf-card"><h3>التعليمات</h3><p class="rf-note">' +
+      "سجّل برقم هويتك واسمك وكلمة سر، وبعدين أنشئ مجمعاتك وحلقاتها، واكتب اسم معلم كل حلقة ورقم هويته. " +
+      "المعلم يسجل برقم هويته فيلاقي حلقته وطلابها، وتقدر تضيف طالبًا لحلقته بنفسك من الحلقة، " +
+      "والطالب يدخل برقم هويته فيرى جدوله. المشرف يتابع ويرى التقارير، ولا يعدّل جداول الطلاب ولا علاماتهم ولا تقييمهم." +
+      "</p></div>");
+  }
+  function supClaimView() {
+    supView = "claim";
+    var sess = supIL().getSession("supervisor") || {};
+    supRender(
+      '<div class="rf-card"><h3>استكمال بيانات حسابك</h3>' +
+      '<p class="rf-note">اكتب اسمك ورقم هويتك عشان نكمل ربط حسابك. رقم هويتك هو مفتاحك في المنظومة، وبيتربط مرة واحدة وما بيتغيّرش.</p>' +
+      '<label class="rf-note">اسم المشرف</label><input id="supName" autocomplete="off">' +
+      '<label class="rf-note">رقم هوية المشرف</label><input id="supNid" inputmode="numeric" autocomplete="off" dir="ltr" style="text-align:left" value="' + esc(sess.national_id || "") + '">' +
+      '<div class="rf-row"><button type="button" class="btn btn-primary" data-sup="claim">حفظ والدخول</button>' +
+      '<button type="button" class="btn btn-outline" data-sup="logout">تسجيل الخروج</button></div>' +
+      '<div id="supMigBox" style="display:none">' +
+      '<p class="rf-note">رقم الهوية ده كان مربوط بحساب قديم. اكتب كلمة سر حسابك القديم عشان ننقل حسابك وبياناتك لرقم هويتك.</p>' +
+      '<label class="rf-note">كلمة سر الحساب القديم</label><input id="supOldPass" type="password" autocomplete="current-password">' +
+      '<div class="rf-row"><button type="button" class="btn btn-primary" data-sup="migrate">نقل حسابي القديم</button></div></div></div>');
+  }
+  function supWrongRoleView() {
+    supView = "wrong";
+    supRender(
+      '<div class="rf-card"><h3>ده حساب ' + (ROLE_AR_INDEF[supProfile && supProfile.role] || "تاني") +
+      '، ادخل من تبويب ' + (ROLE_AR[supProfile && supProfile.role] || "دورك") + '</h3>' +
+      '<p class="rf-note">الحساب ده موجود عند ' + (ROLE_AR_PL[supProfile && supProfile.role] || "دور تاني") +
+      '، ورقم الهوية فريد فما ينفعش تعمل حساب مشرف تاني بنفس الرقم. يا إما تنشئ حساب مشرف جديد برقم هوية غير مستخدم، يا إما تدخل بدورك الصحيح بتبديل التبويب في صفحة الدخول.</p>' +
+      '<div class="rf-row"><a class="btn btn-outline" style="text-align:center;text-decoration:none" href="' +
+      roleEntryUrl(supProfile && supProfile.role) + '">الدخول بدوري الصحيح من نفس التطبيق</a></div>' +
+      '<div class="rf-row"><button type="button" class="btn btn-outline" data-sup="logout">رجوع لصفحة الدخول</button></div></div>');
+  }
+
+  /* ---------- الشاشات ---------- */
+  function supStatsRow() {
+    var circles = 0, students = 0, late = 0;
+    supData.complexes.forEach(function (x) {
+      circles += x.circles.length;
+      var a = supAgg(supComplexStudents(x)); students += a.n; late += a.late;
+    });
+    return '<div class="sup-stats">' +
+      '<div class="sup-stat"><b>' + supData.complexes.length + "</b><span>مجمع</span></div>" +
+      '<div class="sup-stat"><b>' + circles + "</b><span>حلقة</span></div>" +
+      '<div class="sup-stat"><b>' + students + "</b><span>طالب</span></div>" +
+      '<div class="sup-stat"><b>' + late + "</b><span>متأخر</span></div></div>";
+  }
+  function supComplexCard(x) {
+    var a = supAgg(supComplexStudents(x));
+    return '<div class="rf-card sup-click" data-sup="openComplex" data-id="' + esc(x.id) + '">' +
+      "<h3>" + esc(x.name) + "</h3>" +
+      '<p class="rf-note">' + x.circles.length + " حلقة · " + x.circles.length + " معلم · " + a.n + " طالب</p>" +
+      supPills(a) + "</div>";
+  }
+  function supHomeView() {
+    supRender(
+      '<p class="rf-note">أهلًا، ' + esc(supProfile.name) + "</p>" + supStatsRow() +
+      '<div class="rf-row"><button type="button" class="btn btn-primary" data-sup="newComplex">+ إضافة مجمع</button></div>' +
+      '<h3 class="sup-h">مجمعاتي</h3>' +
+      (supData.complexes.length ? supData.complexes.map(supComplexCard).join("")
+        : '<div class="rf-card"><p class="rf-note">لسه ما أضفتش مجمعات.<br>ابدأ بإضافة أول مجمع، وبعده حلقاته برقم هوية معلم كل حلقة.</p></div>'));
+  }
+  function supComplexesView() {
+    supRender(
+      '<div class="rf-row"><button type="button" class="btn btn-primary" data-sup="newComplex">+ إضافة مجمع</button></div>' +
+      (supData.complexes.length ? supData.complexes.map(supComplexCard).join("")
+        : '<div class="rf-card"><p class="rf-note">لا توجد مجمعات بعد.</p></div>'));
+  }
+  function supEditComplexView() {
+    var x = supEditId ? supData.complexes.filter(function (v) { return v.id === supEditId; })[0] : null;
+    supRender(
+      '<div class="rf-card"><h3>' + (x ? "تعديل مجمع" : "إضافة مجمع") + "</h3>" +
+      '<label class="rf-note">اسم المجمع</label><input id="supComplexName" value="' + (x ? esc(x.name) : "") + '" autocomplete="off">' +
+      '<div class="rf-row"><button type="button" class="btn btn-primary" data-sup="saveComplex">حفظ</button>' +
+      '<button type="button" class="btn btn-outline" data-sup="back">رجوع</button></div>' +
+      (x ? '<div class="rf-row"><button type="button" class="btn btn-outline sup-danger" data-sup="deleteComplex" data-id="' + esc(x.id) + '">حذف المجمع</button></div>' : "") +
+      "</div>");
+  }
+  function supCircleCard(c) {
+    var a = supAgg(c.students);
+    return '<div class="rf-card sup-click" data-sup="openCircle" data-id="' + esc(c.id) + '">' +
+      "<h3>" + esc(c.name) + "</h3>" +
+      '<p class="rf-note">المعلم: ' + supTeacherLabel(c) + " · " + a.n + " طالب</p>" +
+      supPills(a) + "</div>";
+  }
+  function supComplexView() {
+    var x = supGetComplex(); if (!x) { supView = "complexes"; return supDraw(); }
+    var a = supAgg(supComplexStudents(x));
+    supRender(
+      '<div class="rf-row"><button type="button" class="btn btn-outline" data-sup="tab" data-tab="complexes">→ المجمعات</button></div>' +
+      '<p class="rf-note">المشرف ← <b>' + esc(x.name) + "</b></p>" +
+      '<div class="rf-card"><h3>' + esc(x.name) + "</h3>" +
+      '<p class="rf-note">' + x.circles.length + " حلقة · " + a.n + " طالب · التقدم " + a.avg + "٪</p>" +
+      supPills(a) + "</div>" +
+      '<div class="rf-row"><button type="button" class="btn btn-primary" data-sup="newCircle">+ إضافة حلقة</button></div>' +
+      '<h3 class="sup-h">حلقات المجمع</h3>' +
+      (x.circles.length ? x.circles.map(supCircleCard).join("")
+        : '<div class="rf-card"><p class="rf-note">لا توجد حلقات في هذا المجمع بعد.<br>أضف حلقة واكتب رقم هوية معلمها.</p></div>') +
+      '<div class="rf-row"><button type="button" class="btn btn-outline" data-sup="reportComplex">تقرير المجمع</button>' +
+      '<button type="button" class="btn btn-outline" data-sup="editComplex" data-id="' + esc(x.id) + '">تعديل المجمع</button></div>');
+  }
+  function supEditCircleView() {
+    var x = supGetComplex(); if (!x) { supView = "complexes"; return supDraw(); }
+    var c = supEditId ? x.circles.filter(function (v) { return v.id === supEditId; })[0] : null;
+    supRender(
+      '<p class="rf-note">المشرف ← <b>' + esc(x.name) + "</b> ← حلقة</p>" +
+      '<div class="rf-card"><h3>' + (c ? "تعديل حلقة" : "إضافة حلقة") + "</h3>" +
+      '<label class="rf-note">اسم الحلقة</label><input id="supCircleName" value="' + (c ? esc(c.name) : "") + '" autocomplete="off">' +
+      '<label class="rf-note">رقم هوية معلم الحلقة</label><input id="supCircleTeacherNid" inputmode="numeric" value="' + (c ? esc(c.teacher_national_id) : "") + '" autocomplete="off">' +
+      '<p class="rf-note">الربط برقم الهوية: المعلم يسجل بنفس الرقم فيلاقي الحلقة وطلابها، حتى لو لسه ما عملش حسابه.</p>' +
+      '<label class="rf-note">اسم المعلم (اختياري، للعرض لحد ما يعمل حسابه)</label><input id="supCircleTeacherName" value="' + (c ? esc(c.teacher_name) : "") + '" autocomplete="off">' +
+      (c ? "" : '<label class="rf-note">كود تفعيل للمعلم (اختياري)</label><input id="supCircleActivation" autocomplete="off">' +
+        '<p class="rf-note">سلّم الكود للمعلم، وهيسجّل بيه أول مرة مع رقم هويته.</p>') +
+      '<div class="rf-row"><button type="button" class="btn btn-primary" data-sup="saveCircle">حفظ</button>' +
+      '<button type="button" class="btn btn-outline" data-sup="back">رجوع</button></div>' +
+      (c ? '<div class="rf-row"><button type="button" class="btn btn-outline sup-danger" data-sup="deleteCircle" data-id="' + esc(c.id) + '">حذف الحلقة</button></div>' : "") +
+      "</div>");
+  }
+  function supCircleView() {
+    var x = supGetComplex(), c = supGetCircle();
+    if (!x || !c) { supView = "complex"; return supDraw(); }
+    var a = supAgg(c.students);
+    supRender(
+      '<div class="rf-row"><button type="button" class="btn btn-outline" data-sup="backComplex">→ ' + esc(x.name) + "</button></div>" +
+      '<p class="rf-note">المشرف ← ' + esc(x.name) + " ← <b>" + esc(c.name) + "</b></p>" +
+      '<div class="rf-card"><h3>' + esc(c.name) + "</h3>" +
+      '<p class="rf-note">المعلم: ' + supTeacherLabel(c) + " · " + a.n + " طالب · التقدم " + a.avg + "٪</p>" +
+      supPills(a) + "</div>" +
+      '<div class="rf-row"><button type="button" class="btn btn-primary" data-sup="newStudent">+ إضافة طالب</button></div>' +
+      '<h3 class="sup-h">طلاب الحلقة</h3>' +
+      '<div class="rf-card">' + (c.students.length ? c.students.map(function (s) {
+        return '<div class="sup-srow"><span class="sup-nm">' + esc(s.name) +
+          (s.added_by_supervisor ? ' <span class="sup-pill mid">أضفته أنت</span>' : "") +
+          '<span class="rf-note" style="display:block">رقم الهوية: <span dir="ltr">' + esc(s.national_id) + "</span></span></span>" +
+          '<span class="sup-pills" style="margin-top:0">' + supStudentPill(s) + "</span>" +
+          (s.added_by_supervisor
+            ? '<button type="button" class="btn btn-outline sup-small" data-sup="archiveStudent" data-id="' + esc(s.id) + '" data-archived="' + (s.archived_at ? "0" : "1") + '">' +
+              (s.archived_at ? "إلغاء الأرشفة" : "أرشفة") + "</button>"
+            : "") +
+          "</div>";
+      }).join("")
+        : '<p class="rf-note">لا يوجد طلاب في هذه الحلقة بعد.<br>أضف طالبًا بنفسك من «إضافة طالب»، أو المعلم يضيف طلابه برقم هوية كل طالب من حسابه.</p>') +
+      "</div>" +
+      '<div class="rf-row"><button type="button" class="btn btn-outline" data-sup="reportCircle">تقرير الحلقة</button>' +
+      '<button type="button" class="btn btn-outline" data-sup="editCircle" data-id="' + esc(c.id) + '">تعديل الحلقة</button></div>' +
+      '<p class="rf-note">المتابعة والتقارير فقط: لا يعدّل المشرف جداول الطلاب ولا علاماتهم ولا تقييمهم. الأرشفة للطالب اللي أضفته بنفسك فقط، وقابلة للرجوع.</p>');
+  }
+  function supAddStudentView() {
+    var x = supGetComplex(), c = supGetCircle();
+    if (!x || !c) { supView = "complex"; return supDraw(); }
+    var projects = ls("masar_projects", []);
+    supRender(
+      '<div class="rf-row"><button type="button" class="btn btn-outline" data-sup="backCircle">→ ' + esc(c.name) + "</button></div>" +
+      '<p class="rf-note">المشرف ← ' + esc(x.name) + " ← <b>" + esc(c.name) + "</b> ← إضافة طالب</p>" +
+      '<div class="rf-card"><h3>إضافة طالب للحلقة</h3>' +
+      '<p class="rf-note">الطالب هيظهر عند معلم الحلقة (' + supTeacherLabel(c) + ")، ويدخل برقم هويته والرمز السري فيرى جدوله." +
+      (c.teacher_claimed ? "" : " المعلم لسه ما عملش حسابه: أول ما يسجل برقم هويته هيلاقي الطالب عنده.") + "</p>" +
+      '<label class="rf-note">اسم الطالب</label><input id="supStuName" autocomplete="off">' +
+      '<label class="rf-note">رقم هوية الطالب</label><input id="supStuNid" inputmode="numeric" autocomplete="off" dir="ltr" style="text-align:left">' +
+      '<label class="rf-note">رمز سري ٦ أرقام (سلّمه للطالب)</label><input id="supStuSecret" inputmode="numeric" maxlength="6" autocomplete="off">' +
+      '<label class="rf-note">جدول للطالب (اختياري)</label><select id="supStuSchedule">' +
+      '<option value="">من غير جدول — المعلم يعمله</option>' +
+      projects.map(function (pr, i) {
+        return '<option value="' + i + '">مشروع محفوظ: ' + esc(pr.title || "مشروع") + "</option>";
+      }).join("") + "</select>" +
+      (projects.length ? '<p class="rf-note">الجدول المختار بيتنسخ للطالب من غير علامات ولا تقييم، والمعلم يقدر يعدّله بعدين.</p>'
+        : '<p class="rf-note">لا توجد مشاريع محفوظة عندك بعد. اعمل مشروعًا من الرئيسية لو عايز تبعت جدولًا مع الطالب، أو ضيفه من غير جدول والمعلم يعمله.</p>') +
+      '<div class="rf-row"><button type="button" class="btn btn-primary" data-sup="saveStudent">إضافة الطالب</button>' +
+      '<button type="button" class="btn btn-outline" data-sup="backCircle">رجوع</button></div></div>');
+  }
+
+  /* ---------- التقارير ---------- */
+  function supReportData() {
+    if (supReportScope.indexOf("x:") === 0) {
+      var x = supData.complexes.filter(function (v) { return v.id === supReportScope.slice(2); })[0];
+      return { title: x ? x.name : "", complexes: x ? [x] : [] };
+    }
+    if (supReportScope.indexOf("c:") === 0) {
+      var parts = supReportScope.slice(2).split("/");
+      var cx = supData.complexes.filter(function (v) { return v.id === parts[0]; })[0];
+      var c = cx ? cx.circles.filter(function (v) { return v.id === parts[1]; })[0] : null;
+      return { title: cx && c ? cx.name + " — " + c.name : "",
+        complexes: cx && c ? [{ id: cx.id, name: cx.name, circles: [c] }] : [] };
+    }
+    return { title: "كل المجمعات", complexes: supData.complexes };
+  }
+  function supReportLines() {
+    var rd = supReportData();
+    var students = [];
+    rd.complexes.forEach(function (x) { students = students.concat(supComplexStudents(x)); });
+    var a = supAgg(students);
+    var circles = rd.complexes.reduce(function (n, x) { return n + x.circles.length; }, 0);
+    var lines = ["تقرير متابعة المجمعات والحلقات", "مسار · قسم المشرف · " + rd.title,
+      "المجمعات: " + rd.complexes.length + " · الحلقات: " + circles + " · الطلاب: " + a.n,
+      "متقدم: " + a.ok + " · متأخر: " + a.late + " · متوسط التقدم: " + a.avg + "٪"];
+    rd.complexes.forEach(function (x) {
+      lines.push("مجمع: " + x.name);
+      x.circles.forEach(function (c) {
+        var ca = supAgg(c.students);
+        lines.push("حلقة: " + c.name + " — " + ca.n + " طالب، التقدم " + ca.avg + "٪");
+      });
+    });
+    lines.push(new Date().toLocaleDateString("ar-EG"));
+    return lines;
+  }
+  function supReportsView() {
+    var opts = '<option value="all">كل المجمعات</option>';
+    supData.complexes.forEach(function (x) {
+      opts += '<option value="x:' + esc(x.id) + '"' + (supReportScope === "x:" + x.id ? " selected" : "") + ">مجمع: " + esc(x.name) + "</option>";
+      x.circles.forEach(function (c) {
+        opts += '<option value="c:' + esc(x.id) + "/" + esc(c.id) + '"' +
+          (supReportScope === "c:" + x.id + "/" + c.id ? " selected" : "") + ">" +
+          esc(x.name) + " — حلقة: " + esc(c.name) + "</option>";
+      });
+    });
+    var rd = supReportData();
+    var students = [];
+    rd.complexes.forEach(function (x) { students = students.concat(supComplexStudents(x)); });
+    var a = supAgg(students);
+    var circles = rd.complexes.reduce(function (n, x) { return n + x.circles.length; }, 0);
+    var rows = "";
+    rd.complexes.forEach(function (x) {
+      var xa = supAgg(supComplexStudents(x));
+      rows += '<tr><th colspan="4">مجمع: ' + esc(x.name) + " (" + x.circles.length +
+        " حلقة، " + xa.n + " طالب، التقدم " + xa.avg + "٪)</th></tr>";
+      if (!x.circles.length) rows += '<tr><td colspan="4">لا توجد حلقات بعد</td></tr>';
+      x.circles.forEach(function (c) {
+        var ca = supAgg(c.students);
+        rows += '<tr><th colspan="4">حلقة: ' + esc(c.name) + " — المعلم: " +
+          esc(c.teacher_name || "—") + " (" + ca.n + " طالب، التقدم " + ca.avg + "٪)</th></tr>";
+        if (c.students.length) c.students.forEach(function (s) {
+          var p = supIL().progressOf(s.schedules);
+          rows += "<tr><td>" + esc(s.name) + (s.archived_at ? " (مؤرشف)" : "") + "</td><td>" +
+            (p.total ? p.pct + "٪" : "—") + "</td><td>" +
+            (s.archived_at ? "مؤرشف" : p.total ? (p.pct >= 70 ? "متقدم" : p.pct >= 40 ? "متوسط" : "متأخر") : "لسه مفيش جدول") +
+            "</td><td>" + esc(p.lastEval || "") + "</td></tr>";
+        });
+        else rows += '<tr><td colspan="4">لا يوجد طلاب بعد</td></tr>';
+      });
+    });
+    supRender(
+      '<div class="rf-card rf-noprint"><label class="rf-note">التقرير عن</label>' +
+      '<select id="supReportScope">' + opts + "</select></div>" +
+      '<div class="rf-card"><h3>تقرير متابعة المجمعات والحلقات</h3>' +
+      '<p class="rf-note">مسار · قسم المشرف · ' + esc(rd.title) + " · " + new Date().toLocaleDateString("ar-EG") + "</p>" +
+      '<p class="rf-note">المجمعات: ' + rd.complexes.length + " · الحلقات: " + circles + " · الطلاب: " + a.n +
+      " · متقدم: " + a.ok + " · متأخر: " + a.late + " · متوسط التقدم: " + a.avg + "٪</p>" +
+      '<table class="rf-table"><tr><th>الطالب</th><th>التقدم</th><th>الحالة</th><th>آخر تقييم</th></tr>' +
+      (rows || '<tr><td colspan="4">لا توجد مجمعات بعد</td></tr>') + "</table></div>" +
+      '<div class="rf-row rf-noprint"><button type="button" class="btn btn-primary" data-sup="printReport">طباعة / PDF</button>' +
+      '<button type="button" class="btn btn-outline" data-sup="imageReport">حفظ كصورة</button></div>');
+  }
+  function supMoreView() {
+    supRender(
+      '<div class="rf-card"><h3>' + esc(supProfile.name) + "</h3>" +
+      '<p class="rf-note">حساب مشرف · الإصدار 2.0 · رقم الهوية: <span dir="ltr">' + esc(supProfile.national_id) + "</span>" +
+      (supMode === "trial" ? " · وضع تجريبي محلي" : "") + "</p></div>" +
+      prefsHtml() +
+      '<div class="rf-card"><h3>التعليمات</h3>' +
+      '<p class="rf-note">التسلسل: المشرف ← مجمعات ← حلقات ← معلم الحلقة ← طلابه، والربط كله برقم الهوية مش بالاسم.</p>' +
+      '<p class="rf-note">أول ما تفتح التطبيق تلاقي صفحة الدخول: رقم هويتك ثم كلمة السر فتدخل على مجمعاتك، أو دوس «المصحف بس» لقراءة المصحف فقط دون دخول وارجع لصفحة الدخول. ولو جلستك موجودة تدخل مباشرة، وتسجيل الخروج يرجّعك لصفحة الدخول. وعندك كل مزايا مسار العادي في الرئيسية والمشاريع والمصحف.</p>' +
+      '<p class="rf-note">١. أضف مجمعًا، ويمكنك إضافة أكثر من مجمع.</p>' +
+      '<p class="rf-note">٢. افتح المجمع وأضف حلقاته، واكتب رقم هوية معلم كل حلقة. المعلم الواحد ممكن يكون له أكثر من حلقة. وتقدر تحط كود تفعيل اختياري تسلّمه للمعلم يسجّل بيه أول مرة.</p>' +
+      '<p class="rf-note">٣. المعلم يسجل برقم هويته (وبكود التفعيل لو حطيته) فيلاقي حلقاته، ويضيف طلابه برقم هوية كل طالب ويعمل الجدول ويعلّم ويقيّم.</p>' +
+      '<p class="rf-note">٤. تقدر تضيف طالبًا بنفسك من الحلقة: اسم ورقم هوية ورمز سري ٦ أرقام وجدول اختياري من مشاريعك. الطالب يظهر عند المعلم (حتى لو لسه ما عملش حسابه، أول ما يسجل يلاقيه) ويدخل برقم هويته فيرى جدوله. والطالب اللي أضفته تقدر تأرشفه وتلغي أرشفته، من غير تعديل جداول.</p>' +
+      '<p class="rf-note">٥. الطالب يدخل برقم هويته ورمزه السري فيرى جدوله وعلاماته وتقييمه فقط، ويقدر يغيّر رمزه السري من حسابه.</p>' +
+      '<p class="rf-note">٦. أنت ترى المجمعات والحلقات والمعلمين والطلاب وتقدمهم في التقارير، ولا تعدّل جداول الطلاب ولا علاماتهم.</p>' +
+      (supMode === "trial" ? '<p class="rf-note">الوضع التجريبي المحلي: البيانات على هذا الجهاز فقط للتجربة، والربط على الخادم يشتغل بعد تشغيل ملف SQL مرة واحدة في Supabase.</p>' : "") +
+      "</div>" +
+      '<div class="rf-row"><button type="button" class="btn btn-outline" data-sup="logout">تسجيل الخروج من مجمعاتي</button></div>' +
+      (supMode === "trial"
+        ? '<div class="rf-row"><button type="button" class="btn btn-outline sup-danger" data-sup="resetTrial">مسح بيانات التجربة</button></div>'
+        : ""));
+  }
+
+  /* ---------- أفعال المشرف ---------- */
+  function supChange(e) {
+    if (e.target && e.target.id === "supReportScope") {
+      supReportScope = e.target.value;
+      supReportsView();
+    }
+  }
+  function supClick(e) {
+    var btn = e.target.closest ? e.target.closest("[data-sup]") : null;
+    if (!btn) return;
+    var IL = supIL();
+    var act = btn.dataset.sup;
+    function fail(err) { supBusy(btn, false); supMsg(IL.errAr(err), true); }
+    if (act === "close") { document.body.classList.remove("rf-printing"); closePanel(); supPanelEl = null; return; }
+    if (act === "mushafOnly") { mushafOnly(function () { supervisorPanel(); }); return; }
+    if (act === "tab") { supView = btn.dataset.tab; supComplex = null; supCircle = null; supDraw(); return; }
+    if (act === "back") { supView = supCircle ? "circle" : supComplex ? "complex" : "complexes"; supDraw(); return; }
+    if (act === "backComplex") { supView = "complex"; supCircle = null; supDraw(); return; }
+    if (act === "backCircle") { supView = "circle"; supDraw(); return; }
+    if (act === "openComplex") { supComplex = btn.dataset.id; supCircle = null; supView = "complex"; supDraw(); return; }
+    if (act === "openCircle") { supCircle = btn.dataset.id; supView = "circle"; supDraw(); return; }
+    if (act === "newComplex") { supEditId = null; supView = "editComplex"; supDraw(); return; }
+    if (act === "editComplex") { supEditId = btn.dataset.id; supView = "editComplex"; supDraw(); return; }
+    if (act === "newCircle") { supEditId = null; supView = "editCircle"; supDraw(); return; }
+    if (act === "editCircle") { supEditId = btn.dataset.id; supView = "editCircle"; supDraw(); return; }
+    if (act === "newStudent") { supView = "addStudent"; supDraw(); return; }
+    if (act === "reportComplex") { supReportScope = "x:" + supComplex; supView = "reports"; supDraw(); return; }
+    if (act === "reportCircle") { supReportScope = "c:" + supComplex + "/" + supCircle; supView = "reports"; supDraw(); return; }
+    if (act === "printReport") { document.body.classList.add("rf-printing"); window.print(); return; }
+    if (act === "imageReport") { drawCard(supReportLines(), "تقرير-مسار-للمشرف.png"); return; }
+    if (act === "logout") { gateLogout(); return; }
+    if (act === "login" || act === "register") {
+      supBusy(btn, true);
+      var p = act === "register"
+        ? IL.registerWithId("supervisor", supVal("supNid"), supVal("supName"), supVal("supPass"))
+        : IL.loginWithId("supervisor", supVal("supNid"), supVal("supPass"), supVal("supName"));
+      p.then(function (res) {
+        supBusy(btn, false);
+        if (res && res.migrated)
+          supNotice = { text: "تم نقل حسابك القديم وبياناتك لرقم هويتك ✓ ادخل بعد كده برقم هويتك وكلمة السر.", ok: true };
+        supProfile = res && res.profile;
+        if (supProfile && supProfile.role === "supervisor") { supView = "home"; return supRefresh(); }
+        supBoot();
+      }).catch(fail);
+      return;
+    }
+    if (act === "claim") {
+      supBusy(btn, true);
+      IL.claimProfile("supervisor", supVal("supNid"), supVal("supName"))
+        .then(function (prof) { supBusy(btn, false); supProfile = prof; supView = "home"; return supRefresh(); })
+        .catch(function (err) {
+          fail(err);
+          if (err && (err.code === "national_id_taken" || err.code === "profile_already_claimed")) {
+            var box = supPanelEl.querySelector("#supMigBox");
+            if (box) box.style.display = "";
+          }
+        });
+      return;
+    }
+    if (act === "migrate") {
+      supBusy(btn, true);
+      IL.migrateIdAccount(supVal("supNid"), supVal("supOldPass"))
+        .then(function (mig) {
+          supBusy(btn, false);
+          if (!mig || !mig.migrated)
+            return supMsg("ما لقيناش حساب قديم يتنقل برقم الهوية ده. تأكد من رقم الهوية وكلمة السر القديمة.", true);
+          supNotice = { text: "تم نقل حسابك القديم وبياناتك لرقم هويتك ✓", ok: true };
+          supView = "home";
+          return IL.myProfile("supervisor").then(function (prof) { supProfile = prof; return supRefresh(); });
+        }).catch(fail);
+      return;
+    }
+    if (act === "saveComplex") {
+      supBusy(btn, true);
+      var name = supVal("supComplexName");
+      var cp = supEditId ? IL.renameComplex(supEditId, name) : IL.createComplex(name);
+      cp.then(function (created) {
+        supBusy(btn, false);
+        if (!supEditId && created && created.id) { supComplex = created.id; supView = "complex"; }
+        else supView = supComplex ? "complex" : "complexes";
+        return supRefresh();
+      }).catch(fail);
+      return;
+    }
+    if (act === "deleteComplex" || act === "deleteCircle" || act === "resetTrial") {
+      if (!btn.dataset.armed) {
+        btn.dataset.armed = "1";
+        btn.textContent = act === "deleteComplex"
+          ? "متأكد؟ حذف المجمع وحلقاته — الطلاب يفضلوا عند معلميهم بلا حلقة. دوس تاني للحذف"
+          : act === "deleteCircle"
+            ? "متأكد؟ حذف الحلقة — الطلاب يفضلوا عند معلمهم بلا حلقة. دوس تاني للحذف"
+            : "متأكد؟ مسح كل بيانات التجربة المحلية (مشرفين ومعلمين وطلاب). دوس تاني للمسح";
+        return;
+      }
+      supBusy(btn, true);
+      var dp = act === "deleteComplex" ? IL.deleteComplex(btn.dataset.id)
+        : act === "deleteCircle" ? IL.deleteCircle(btn.dataset.id)
+        : Promise.resolve(IL.resetTrial());
+      dp.then(function () {
+        supBusy(btn, false);
+        if (act === "resetTrial") { supProfile = null; supData = null; supAuthView(); return; }
+        if (act === "deleteComplex") { supComplex = null; supCircle = null; supView = "complexes"; }
+        else { supCircle = null; supView = "complex"; }
+        return supRefresh();
+      }).catch(function (err) { fail(err); supDraw(); });
+      return;
+    }
+    if (act === "saveCircle") {
+      supBusy(btn, true);
+      var cname = supVal("supCircleName"), tid = supVal("supCircleTeacherNid"),
+          tname = supVal("supCircleTeacherName"), actCode = supVal("supCircleActivation");
+      var kp = supEditId
+        ? IL.updateCircle(supEditId, { name: cname, teacher_national_id: tid, teacher_name: tname })
+        : IL.createCircle(supComplex, cname, tid, tname, actCode);
+      kp.then(function (created) {
+        supBusy(btn, false);
+        if (!supEditId && created && created.id) { supCircle = created.id; supView = "circle"; }
+        else supView = supCircle ? "circle" : "complex";
+        if (!supEditId && actCode.trim() && created && created.activation_saved === false)
+          supNotice = { text: "اتعملت الحلقة، لكن كود التفعيل لسه ما اتحفظش لحد ما يتفعّل على الخادم. المعلم يقدر يسجل برقم هويته من غير كود دلوقتي.", ok: false };
+        return supRefresh();
+      }).catch(fail);
+      return;
+    }
+    if (act === "saveStudent") {
+      var c = supGetCircle();
+      if (!c) return;
+      var sel = supVal("supStuSchedule");
+      var schedules = null;
+      if (sel !== "") {
+        var pr = ls("masar_projects", [])[+sel];
+        if (pr) {
+          var template = { title: pr.title, kind: pr.kind || "classic",
+            data: clone(pr.data || {}), multitrack: clone(pr.multitrack || null),
+            showMain: true, showAjza: true };
+          template.id = "sc" + Date.now() + Math.floor(Math.random() * 1e6);
+          template.at = new Date().toISOString().slice(0, 10);
+          if (template.data && template.data.marks) template.data.marks = { checks: {}, evals: {} };
+          if (template.data) delete template.data.notes;
+          schedules = [template];
+        }
+      }
+      supBusy(btn, true);
+      IL.supervisorAddStudent(c.id, supVal("supStuName"), supVal("supStuNid"),
+          supVal("supStuSecret"), schedules)
+        .then(function (st) {
+          supBusy(btn, false);
+          supNotice = { text: "تمت إضافة الطالب " + (st && st.name ? st.name : "") + " للحلقة ✓ يدخل برقم هويته والرمز السري، ويظهر عند معلم الحلقة.", ok: true };
+          supView = "circle";
+          return supRefresh();
+        })
+        .catch(function (err) {
+          supBusy(btn, false);
+          if (err && err.code === "national_id_taken")
+            return supMsg("رقم الهوية ده مستخدم بالفعل في المنظومة (طالب أو معلم أو مشرف)، والرقم ما يتكررش. لو ده طالب موجود عند معلم تاني، المعلم هو اللي يقدر ينقله لحلقته برمزه السري الحالي.", true);
+          supMsg(IL.errAr(err), true);
+        });
+      return;
+    }
+    if (act === "archiveStudent") {
+      supBusy(btn, true);
+      IL.supervisorArchiveStudent(btn.dataset.id, btn.dataset.archived === "1")
+        .then(function () {
+          supBusy(btn, false);
+          supNotice = { text: btn.dataset.archived === "1" ? "تمت أرشفة الطالب ✓ بياناته وجداوله محفوظة، وتقدر تلغي الأرشفة في أي وقت." : "تم إلغاء أرشفة الطالب ✓", ok: true };
+          return supRefresh();
+        }).catch(fail);
+      return;
+    }
+  }
+
+  /* مدخل قسم المشرف: زر في الرئيسية وزر في الشريط السفلي،
+     من غير ما يمس أقسام العادي. */
+  function supervisorEntry() {
+    return; /* قسم المشرف ملغي حاليًا: لا مدخل له في التنقل أو القوائم، والكود خامد */
+    var home = document.querySelector('[data-s="home"]');
+    if (home && !document.getElementById("btnSupervisor")) {
+      var wrap = document.createElement("div");
+      wrap.id = "supEntry"; wrap.style.margin = "10px 0";
+      wrap.innerHTML = '<button type="button" class="btn btn-primary" id="btnSupervisor" style="width:100%">مجمعاتي</button>';
+      var start = document.getElementById("btnNewProj");
+      if (start && start.nextSibling) home.insertBefore(wrap, start.nextSibling);
+      else home.appendChild(wrap);
+      document.getElementById("btnSupervisor").onclick = supervisorPanel;
+    }
+    var nav = document.getElementById("bottomNav");
+    if (nav && !document.getElementById("btnSupervisorNav")) {
+      var nb = document.createElement("button");
+      nb.type = "button"; nb.id = "btnSupervisorNav";
+      nb.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M5 21V8l7-5 7 5v13M9 21v-6h6v6"/></svg><span>المجمعات</span>';
+      nb.onclick = supervisorPanel;
+      nav.insertBefore(nb, nav.children[1] || null);
+    }
   }
 
   /* ================= الطالب ================= */
@@ -606,7 +1263,7 @@
       };
     });
     if (root.querySelector("#rfNewAlert") && window.Notification && Notification.permission === "granted") {
-      try { new Notification("مسار للطالب", { body: "وصلك جدول جديد أو تعديل على درسك من معلمك" }); } catch (e) {}
+      try { new Notification("مسار", { body: "وصلك جدول جديد أو تعديل على درسك من معلمك" }); } catch (e) {}
     }
   }
   function tasmeeMode(st) {
@@ -659,15 +1316,325 @@
     bindStudentCard(div, st);
   }
 
+  /* ================= بوابة الدخول + «المصحف بس» =================
+     المعلم: أول شاشة عند الفتح بلا جلسة صالحة هي
+     صفحة الدخول برقم الهوية ثم كلمة السر، أو «المصحف بس» للقراءة
+     فقط دون حساب. جلسة صالحة = دخول مباشر. الخروج = ترجع البوابة.
+     الطالب: صفحة دخوله في students.js، وزر «المصحف بس» فيها يستخدم
+     mushafOnly من هنا. */
+  var gateEl = null, mushafBackFn = null;
+  function gateRoleName() { return ROLE === "supervisor" ? "المشرف" : "المعلم"; }
+  function gateAppName() { return "مسار"; }
+  var ROLE_AR = { supervisor: "المشرف", teacher: "المعلم", student: "الطالب" };
+  var ROLE_AR_PL = { supervisor: "المشرفين", teacher: "المعلمين", student: "الطلاب" };
+  var ROLE_AR_INDEF = { supervisor: "مشرف", teacher: "معلم", student: "طالب" };
+  var ROLE_APP = { supervisor: "قسم المشرف", teacher: "قسم المعلم", student: "قسم الطالب" };
+  /* التطبيق الواحد: الدور الصحيح تبويب في صفحة الدخول الواحدة */
+  function roleEntryUrl(role) {
+    return "index.html?role=" + (role === "student" ? "student" : "teacher");
+  }
+  /* اختيارا اختلاف الدور: حساب جديد بدور هذا التطبيق (برقم هوية
+     هذا الدور، لأن رقم الهوية فريد فلا ملف ثانٍ بنفس الرقم)،
+     أو الدخول بالدور الصحيح بتبديل التبويب. */
+  function newAccountNote() {
+    if (ROLE === "teacher")
+      return "إنشاء حساب معلم جديد يكون برقم هوية غير مستخدم، مع اسمك وكلمة سر جديدة، وبعدها تعمل حلقتك بنفسك. رقم هويتك الحالي مربوط بحسابك التاني، فما ينفعش تعمل بيه حساب معلم تاني.";
+    return "إنشاء حساب مشرف جديد يكون برقم هوية غير مستخدم في المنظومة، مع اسمك وكلمة سر جديدة. رقم هويتك الحالي مربوط بحسابك التاني، فما ينفعش تعمل بيه حساب مشرف تاني.";
+  }
+  function hideGate() { if (gateEl) { gateEl.remove(); gateEl = null; } }
+  function gateShell(inner) {
+    hideGate();
+    gateEl = document.createElement("div");
+    gateEl.className = "rf-overlay gate-overlay"; gateEl.id = "masarLoginGate";
+    gateEl.innerHTML = '<div class="rf-wrap gate-wrap">' +
+      '<div class="gate-brand"><img src="icon-512.png" alt="أيقونة ' + gateAppName() + '">' +
+      "<h2>" + gateAppName() + "</h2>" +
+      '<p class="rf-note">جداول حفظ ومراجعة القرآن الكريم</p></div>' + inner + "</div>";
+    document.body.appendChild(gateEl);
+    window.scrollTo(0, 0);
+    return gateEl;
+  }
+  function gateMushafCard() {
+    return '<div class="rf-card gate-mushaf"><h3>المصحف بس</h3>' +
+      '<p class="rf-note">اقرأ المصحف فقط، دون دخول ودون حساب، وارجع لصفحة الدخول في أي وقت.</p>' +
+      '<div class="rf-row"><button type="button" class="btn btn-primary" id="gateMushaf">المصحف بس — قراءة فقط</button></div></div>';
+  }
+  function bindGateMushaf(root) {
+    var b = root.querySelector("#gateMushaf");
+    if (b) b.onclick = function () { mushafOnly(function () { location.replace('index.html?role=' + ROLE); }); };
+  }
+  function showGate(err, note) {
+    var IL = window.MasarIdLink;
+    var isSup = ROLE === "supervisor";
+    var g = gateShell(
+      '<div class="rf-card"><h3>دخول ' + gateRoleName() + "</h3>" +
+      (err ? '<p class="rf-msg rf-err">' + esc(err) + "</p>" : "") +
+      (note ? '<p class="rf-msg" id="gateNote">' + esc(note) + "</p>" : "") +
+      '<p class="rf-note">' + (isSup
+        ? "ادخل برقم هويتك وكلمة السر فتلاقي مجمعاتك وحلقاتها. أول مرة: اكتب اسمك كمان ودوس «إنشاء حساب جديد»."
+        : "عندك حساب؟ سجل الدخول برقم هويتك وكلمة السر فتلاقي حلقاتك وطلابك. أول مرة: إنشاء حساب باسمك ورقم هويتك وكلمة سر جديدة، وبعدها اعمل حلقتك بنفسك وضيف طلابك.") + "</p>" +
+      '<label class="rf-note">رقم هوية ' + gateRoleName() + '</label>' +
+      '<input id="gateNid" inputmode="numeric" autocomplete="off" dir="ltr" style="text-align:left">' +
+      '<label class="rf-note">كلمة السر</label>' +
+      '<input id="gatePass" type="password" autocomplete="current-password">' +
+      '<label class="rf-note">اسم ' + gateRoleName() + " (عند إنشاء حساب جديد أول مرة)</label>" +
+      '<input id="gateName" autocomplete="off">' +
+      "" +
+      '<div class="rf-row"><button type="button" class="btn btn-primary" id="gateIn">دخول</button>' +
+      '<button type="button" class="btn btn-outline" id="gateUp">إنشاء حساب جديد</button></div>' +
+      '<div class="rf-msg" id="gateMsg"></div>' +
+      '<p class="rf-note">احفظ كلمة سرك كويس؛ استعادتها غير متاحة حاليًا لو نسيتها، وبياناتك على الجهاز ده مش هتضيع.</p></div>' +
+      gateMushafCard());
+    bindGateMushaf(g);
+    function go(up) {
+      var nid = g.querySelector("#gateNid").value,
+          pass = g.querySelector("#gatePass").value,
+          name = g.querySelector("#gateName").value,
+          actEl = g.querySelector("#gateAct"),
+          act = actEl ? actEl.value : "";
+      var m = g.querySelector("#gateMsg");
+      if (!String(nid).trim()) return pmsg(m, "اكتب رقم هويتك الأول.", true);
+      if (String(pass).length < 6) return pmsg(m, "كلمة السر ٦ أحرف على الأقل.", true);
+      if (up && !String(name).trim()) return pmsg(m, "اكتب اسمك عشان نعمل حسابك.", true);
+      pmsg(m, "لحظة…");
+      IL.detect().then(function () {
+        return up ? IL.registerWithId(ROLE, nid, name, pass, act)
+                  : IL.loginWithId(ROLE, nid, pass, name, act);
+      }).then(function (res) {
+        if (!res || !res.profile) return showGateClaim();
+        if (res.profile.role !== ROLE) return showGateWrong(res.profile.role);
+        if (res.migrated) {
+          var note = "تم نقل حسابك القديم وبياناتك لرقم هويتك ✓ ادخل بعد كده برقم هويتك وكلمة السر.";
+          if (isSup) supNotice = { text: note, ok: true }; else rfNotice = note;
+        }
+        mirrorAccountSession();
+        enterApp();
+      }).catch(function (e) {
+        var code = e && e.code;
+        if (["invalid_login", "id_account_exists", "national_id_taken",
+             "profile_already_claimed"].indexOf(code) >= 0) {
+          return IL.roleHint(nid, pass).then(function (hint) {
+            if (hint && hint.role && hint.role !== ROLE) return showGateWrong(hint.role);
+            if (hint && hint.role === ROLE)
+              return pmsg(m, "الحساب ده موجود عند " + ROLE_AR_PL[ROLE] +
+                " بالفعل. دوس «دخول» برقم هويتك وكلمة سرك، مش إنشاء حساب جديد.", true);
+            if (code === "id_account_exists" || code === "national_id_taken" ||
+                code === "profile_already_claimed")
+              return pmsg(m, "رقم الهوية ده مسجل بالفعل في المنظومة، ورقم الهوية فريد فما ينفعش تعمل حساب تاني بنفس الرقم. " +
+                "لو ده حسابك بدّل التبويب لدورك الصحيح (معلم/طالب) وادخل بكلمة سرك، ولو عايز حساب " +
+                gateRoleName() + " جديد اعمله برقم هوية " + gateRoleName() + " زي ما هو مكتوب فوق.", true);
+            pmsg(m, IL.errAr(e), true);
+          });
+        }
+        pmsg(m, IL.errAr(e), true);
+      });
+    }
+    g.querySelector("#gateIn").onclick = function () { go(false); };
+    g.querySelector("#gateUp").onclick = function () { go(true); };
+    g.querySelector("#gatePass").addEventListener("keydown", function (e) {
+      if (e.key === "Enter") go(false);
+    });
+  }
+  function showGateClaim() {
+    var IL = window.MasarIdLink;
+    var sess = IL.getSession(ROLE) || {};
+    var g = gateShell(
+      '<div class="rf-card"><h3>استكمال بيانات حسابك</h3>' +
+      '<p class="rf-note">اكتب اسمك ورقم هويتك عشان تكمل حسابك، وبعدها اعمل حلقتك بنفسك وضيف طلابك.</p>' +
+      '<label class="rf-note">اسم ' + gateRoleName() + '</label><input id="gateName" autocomplete="off">' +
+      '<label class="rf-note">رقم هوية ' + gateRoleName() + '</label>' +
+      '<input id="gateNid" inputmode="numeric" autocomplete="off" dir="ltr" style="text-align:left" value="' + esc(sess.national_id || "") + '">' +
+      "" +
+      '<div class="rf-row"><button type="button" class="btn btn-primary" id="gateClaim">حفظ والدخول</button>' +
+      '<button type="button" class="btn btn-outline" id="gateOut">تسجيل الخروج</button></div>' +
+      '<div id="gateMigBox" style="display:none">' +
+      '<p class="rf-note">رقم الهوية ده كان مربوط بحساب قديم. اكتب كلمة سر حسابك القديم عشان ننقل حسابك وبياناتك لرقم هويتك.</p>' +
+      '<label class="rf-note">كلمة سر الحساب القديم</label><input id="gateOldPass" type="password" autocomplete="current-password">' +
+      '<div class="rf-row"><button type="button" class="btn btn-primary" id="gateMigGo">نقل حسابي القديم</button></div></div>' +
+      '<div class="rf-msg" id="gateMsg"></div></div>' + gateMushafCard());
+    bindGateMushaf(g);
+    g.querySelector("#gateClaim").onclick = function () {
+      var actEl = g.querySelector("#gateAct");
+      IL.claimProfile(ROLE, g.querySelector("#gateNid").value,
+          g.querySelector("#gateName").value, actEl ? actEl.value : "")
+        .then(function () { mirrorAccountSession(); enterApp(); })
+        .catch(function (e) {
+          pmsg(g.querySelector("#gateMsg"), IL.errAr(e), true);
+          if (e && (e.code === "national_id_taken" || e.code === "profile_already_claimed"))
+            g.querySelector("#gateMigBox").style.display = "";
+        });
+    };
+    g.querySelector("#gateMigGo").onclick = function () {
+      IL.migrateIdAccount(g.querySelector("#gateNid").value, g.querySelector("#gateOldPass").value)
+        .then(function (mig) {
+          if (!mig || !mig.migrated)
+            return pmsg(g.querySelector("#gateMsg"), "ما لقيناش حساب قديم يتنقل برقم الهوية ده. تأكد من رقم الهوية وكلمة السر القديمة.", true);
+          mirrorAccountSession(); enterApp();
+        })
+        .catch(function (e) { pmsg(g.querySelector("#gateMsg"), IL.errAr(e), true); });
+    };
+    g.querySelector("#gateOut").onclick = gateLogout;
+  }
+  function showGateWrong(actualRole) {
+    var actual = ROLE_AR[actualRole] ? actualRole : null;
+    var isSup = actual === "supervisor";
+    var g = gateShell(
+      '<div class="rf-card" id="gateRoleMismatch"><h3>' +
+      (isSup ? "قسم المشرف غير متاح حاليًا"
+              : actual ? "ده حساب " + ROLE_AR_INDEF[actual] + "، ادخل من تبويب " + ROLE_AR[actual]
+              : "الحساب ده مش حساب " + gateRoleName()) + "</h3>" +
+      '<p class="rf-note">' +
+      (isSup ? "الحساب ده حساب مشرف قديم، وقسم المشرف غير متاح حاليًا في التطبيق. "
+              : actual ? "الحساب ده موجود عند " + ROLE_AR_PL[actual] + "، وانت مختار تبويب " +
+                gateRoleName() + ". " : "الحساب مربوط بدور تاني في المنظومة. ") +
+      "رقم الهوية فريد في المنظومة كلها، فما ينفعش تعمل حساب تاني بنفس رقم الهوية هنا، " +
+      "وما اتعملش أي حساب جديد. اختار اللي يناسبك:</p>" +
+      '<div class="rf-row"><button type="button" class="btn btn-primary" id="gateNewAccount">' +
+      "إنشاء حساب جديد ك" + ROLE_AR_INDEF[ROLE] + "</button></div>" +
+      '<p class="rf-note">' + esc(newAccountNote()) + "</p>" +
+      (actual && !isSup
+        ? '<div class="rf-row"><a class="btn btn-outline" id="gateCorrectApp" ' +
+          'style="text-align:center;text-decoration:none" href="' + roleEntryUrl(actual) + '">' +
+          "الدخول بدوري الصحيح (" + ROLE_AR_INDEF[actual] + ") من نفس التطبيق</a></div>" +
+          '<p class="rf-note">هنبدّل التبويب لدورك الصحيح في صفحة الدخول الواحدة، وسجّل برقم هويتك وكلمة سرك.</p>'
+        : "") +
+      '<div class="rf-row"><button type="button" class="btn btn-outline" id="gateOut">رجوع لصفحة الدخول</button></div></div>' +
+      gateMushafCard());
+    bindGateMushaf(g);
+    g.querySelector("#gateOut").onclick = gateLogout;
+    g.querySelector("#gateNewAccount").onclick = function () {
+      var IL = window.MasarIdLink;
+      try { localStorage.removeItem("masar_account_session_v1"); } catch (e) {}
+      if (window.MasarOneAppGoogle) window.MasarOneAppGoogle.clearOneAppSession();
+      var done = function () {
+        location.replace("index.html?role=" + ROLE);
+      };
+      if (IL) IL.signOut(ROLE).then(done, done); else done();
+    };
+  }
+  function mirrorAccountSession() {
+    /* نفس جلسة الدخول برقم الهوية تُستخدم لمزامنة المشاريع والطلاب
+       على الخادم، من غير دخول ثانٍ من الإعدادات. */
+    var IL = window.MasarIdLink;
+    var s = IL && IL.getSession(ROLE);
+    if (!s || !s.access_token) return;
+    try {
+      localStorage.setItem("masar_account_session_v1", JSON.stringify({
+        access_token: s.access_token, refresh_token: s.refresh_token || "",
+        expires_at: Date.now() + 3600 * 1000,
+        user: { id: s.user_id }, national_id: s.national_id || null
+      }));
+    } catch (e) {}
+  }
+  function enterApp() {
+    hideGate();
+    if (ROLE === "supervisor") { supView = "home"; supervisorPanel(); }
+    else {
+      /* أول ما المعلم يدخل تظهر واجهة التطبيق الأساسية (الرئيسية
+         بمشاريعه)، والحلقات والطلاب من تبويب «طلابي». */
+      closePanel();
+      if (typeof window.go === "function") window.go("home");
+      /* جلب بيانات المعلم من السيرفر على طول أول ما يدخل */
+      if (ROLE === "teacher" && S() && S().prefetchTeacherData) S().prefetchTeacherData();
+      window.scrollTo(0, 0);
+    }
+  }
+  function gateLogout() {
+    var IL = window.MasarIdLink;
+    closePanel(); supPanelEl = null;
+    supProfile = null; supData = null; supComplex = null; supCircle = null;
+    try { localStorage.removeItem("masar_account_session_v1"); } catch (e) {}
+    if (window.MasarOneAppGoogle) window.MasarOneAppGoogle.clearOneAppSession();
+    var done = function () { location.replace("index.html?role=" + ROLE); };
+    if (IL) IL.signOut(ROLE).then(done, done); else done();
+  }
+  function bridgeAccountSession(mode) {
+    /* جلسة حساب حالية (دخول الإعدادات برقم الهوية) تُستخدم كما هي */
+    var IL = window.MasarIdLink;
+    var s = S() && S().session();
+    var ilSess = IL.getSession(ROLE);
+    if (mode === "server" && s && s.access_token &&
+        (!ilSess || !ilSess.access_token || ilSess.user_id !== (s.user && s.user.id))) {
+      try {
+        sessionStorage.setItem("masar_il_session_" + ROLE, JSON.stringify({
+          access_token: s.access_token, refresh_token: s.refresh_token || null,
+          user_id: s.user && s.user.id,
+          national_id: s.national_id || (ilSess && ilSess.national_id) || null
+        }));
+      } catch (e) {}
+    }
+  }
+  function gateCheck() {
+    var IL = window.MasarIdLink;
+    if (!IL) return;
+    gateShell('<div class="rf-card"><p class="rf-note">جاري التحقق من دخولك…</p></div>');
+    IL.detect().then(function (mode) {
+      bridgeAccountSession(mode);
+      if (!IL.getSession(ROLE)) { location.replace("index.html?role=" + ROLE); return; }
+      return IL.myProfile(ROLE).then(function (p) {
+        if (p && p.role === ROLE) { hideGate(); if (/[?&]enter=1/.test(location.search)) enterApp(); return; }
+        if (p && p.role !== ROLE) return showGateWrong(p.role);
+        /* جلسة خادم موجودة والنت مقطوع دلوقتي (الوضع اتكشف تجريبي):
+           ما نقفلش التطبيق على صاحبه، وقسم الدور يتحقق أول ما النت يرجع. */
+        var s = IL.getSession(ROLE);
+        if (mode === "trial" && s && s.access_token) { hideGate(); return; }
+        return showGateClaim();
+      }).catch(function (e) {
+        var s = IL.getSession(ROLE);
+        if (s && s.access_token && e && e.code === "network") { hideGate(); return; }
+        return IL.signOut(ROLE).then(function () {
+          showGate("انتهت جلستك، ادخل تاني برقم هويتك وكلمة السر.");
+        });
+      });
+    }).catch(function () { location.replace("index.html?role=" + ROLE); });
+  }
+  /* «المصحف بس»: المصحف للقراءة فقط دون حساب، بلا تنقّل لبقية
+     التطبيق، وزر رجوع واضح لصفحة الدخول. */
+  function mushafOnly(backFn) {
+    mushafBackFn = backFn || null;
+    hideGate(); closePanel(); supPanelEl = null;
+    document.body.classList.add("mushaf-only");
+    if (ROLE === "student") document.body.classList.add("student-mushaf");
+    var old = document.getElementById("mushafOnlyBar"); if (old) old.remove();
+    var bar = document.createElement("div");
+    bar.className = "mushaf-only-bar"; bar.id = "mushafOnlyBar";
+    bar.innerHTML = "<span><b>المصحف بس</b> — قراءة فقط دون دخول</span>" +
+      '<button type="button" class="btn btn-light" id="mushafOnlyBack">رجوع لصفحة الدخول</button>';
+    document.body.appendChild(bar);
+    bar.querySelector("#mushafOnlyBack").onclick = exitMushafOnly;
+    if (typeof window.go === "function") window.go("mushaf");
+    window.scrollTo(0, 0);
+  }
+  function exitMushafOnly() {
+    document.body.classList.remove("mushaf-only");
+    if (ROLE === "student") document.body.classList.remove("student-mushaf");
+    var bar = document.getElementById("mushafOnlyBar"); if (bar) bar.remove();
+    var back = mushafBackFn; mushafBackFn = null;
+    if (back) back();
+  }
+  window.__masarMushafOnly = mushafOnly;
+  window.__masarLoginGate = { show: showGate, check: gateCheck, logout: gateLogout };
+
   /* ---------- تشغيل ---------- */
   function init() {
     applyPrefs();
     pingFeatures();
     var timer = null;
+    if (/[?&]mushaf=1/.test(location.search)) {
+      /* «المصحف بس» من صفحة الدخول الواحدة: قراءة فقط،
+         والرجوع لصفحة الدخول. */
+      mushafOnly(function () { location.replace("index.html"); });
+      return;
+    }
+    if (ROLE === "supervisor") { location.replace("index.html?role=teacher"); return; }
+    if (ROLE === "teacher") {
+      window.addEventListener("masar:logout", function () { gateLogout(); });
+      gateCheck();
+    }
     var obs = new MutationObserver(function () {
       clearTimeout(timer);
       timer = setTimeout(function () {
-        if (ROLE === "teacher") augmentTeacher(); else augmentStudent(false);
+        if (ROLE === "teacher") augmentTeacher(); else if (ROLE === "student") augmentStudent(false);
       }, 250);
     });
     obs.observe(document.body, { childList: true, subtree: true });
@@ -675,5 +1642,5 @@
     if (ROLE === "teacher") setTimeout(augmentTeacher, 600);
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
-  window.__masarRolesFeatures = { stats: stats, notesOf: notesOf, pingFeatures: pingFeatures, augmentTeacher: augmentTeacher, augmentStudent: augmentStudent };
+  window.__masarRolesFeatures = { stats: stats, notesOf: notesOf, pingFeatures: pingFeatures, augmentTeacher: augmentTeacher, augmentStudent: augmentStudent, circlesPanel: circlesPanel, supervisorPanel: supervisorPanel };
 })();
