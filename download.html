@@ -34,6 +34,11 @@ button:disabled{opacity:.55;cursor:default}
 .msg.done{font-size:21px;color:#4a6b1e}.msg.err{color:#8a2f1b}
 .hint{color:#7a6a52;font-size:14px;line-height:1.9;margin:2px 0 12px;word-break:break-all}
 .status button{margin-top:8px}
+.social{display:grid;gap:12px;margin-top:18px}
+.social a{display:block;padding:16px 18px;border-radius:16px;text-decoration:none;font-size:19px;font-weight:800;line-height:1.7}
+.social .wa{background:linear-gradient(135deg,#6b4423,#4a2e16);color:#fdf6e0;border:2px solid #c9a227}
+.social .fb{background:#fffdf7;color:#5b3a1e;border:2px solid #c9a227}
+.social small{display:block;font-size:14px;font-weight:600;opacity:.88}
 .foot{font-size:.95rem;line-height:2.2;margin-top:28px}.foot a{color:#5b3a1e}
 </style></head><body><div class="wrap">
 <img class="logo" src="icon-512.png" alt="أيقونة تطبيق مسار">
@@ -48,8 +53,12 @@ button:disabled{opacity:.55;cursor:default}
   <button type="button" data-dl>تحميل التطبيق</button>
   <div class="status" aria-live="polite"></div>
 </section>
+<nav class="social" aria-label="روابط مسار">
+  <a class="wa" href="https://chat.whatsapp.com/KJldQEsdBGzIllCwg0umft?s=qt&amp;p=a&amp;iam=2" target="_blank" rel="noopener">انضم لمجموعة واتساب «تطبيق مسار»<small>دوس هنا على طول، من غير QR</small></a>
+  <a class="fb" href="https://www.facebook.com/share/1FgjKMwbrE/" target="_blank" rel="noopener">صفحة استوديو مِشكاة على فيسبوك<small>دوس هنا على طول، من غير QR</small></a>
+</nav>
 <section class="app-card" id="qr-card" aria-label="رموز QR" style="margin-top:18px">
-  <h2>امسح وادخل على طول</h2>
+  <h2>أو امسح وادخل على طول</h2>
   <div style="display:flex;gap:18px;justify-content:center;flex-wrap:wrap">
     <a href="https://masar-3tt.pages.dev/download.html" style="text-decoration:none;color:#5b4020;font-weight:700">
       <img src="qr-download.png" alt="QR تحميل تطبيق مسار" style="width:170px;height:170px;border-radius:14px;display:block;margin:0 auto 8px">
@@ -66,8 +75,8 @@ button:disabled{opacity:.55;cursor:default}
 (function(){
 'use strict';
 /* تطبيق واحد فقط. عدد الأجزاء والحجم والبصمة تملؤها حزمة النشر. */
-var APP={name:'مسار',dir:'apk-oneapp-v58',query:'?v=58',parts:480,size:44189932,
-  sha:'b9b29d19af438e7712ac2e7a25b865fc02865937658f58c4f7bfb9ca538e2fa1',file:'masar-oneapp-v2.0-58.apk',versionFile:'version.json'};
+var APP={name:'مسار',dir:'apk-oneapp-v59',query:'?v=59',parts:480,size:44202356,
+  sha:'281cf30382f178c23d2b0b8a3668b35a84b1807d51c89481d49161879f3e8c14',file:'masar-oneapp-v2.0-59.apk',versionFile:'version.json'};
 var busy=false, savedUrl=null;
 function card(){return document.getElementById('card-oneapp');}
 function statusBox(){return card().querySelector('.status');}

@@ -54,17 +54,17 @@
       (googleLinked() ? "مربوط بحسابك ✓"
         : (window.MasarOneAppGoogle && window.MasarOneAppGoogle.googleEnabled)
           ? "غير مربوط — اختياري، بعد إثبات رقم هويتك"
-          : "لسه ما اتفعّلش على الخادم — اختياري لما يتفعّل، بعد إثبات رقم هويتك") +
+          : "قريبًا — لسه ما اتفعّلش على الخادم، اختياري لما يتفعّل، بعد إثبات رقم هويتك") +
       "</span></div>" +
       '<button type="button" class="btn btn-outline" id="oneAppGoogleLink"' +
       ((window.MasarOneAppGoogle && window.MasarOneAppGoogle.googleEnabled) || googleLinked()
         ? "" : ' aria-disabled="true" style="opacity:.55" title="ربط جوجل لسه ما اتفعّلش على الخادم"') + ">" +
-      (googleLinked() ? "مربوط ✓" : "ربط جوجل") + "</button></div>" +
+      (googleLinked() ? "مربوط ✓" : ((window.MasarOneAppGoogle && window.MasarOneAppGoogle.googleEnabled) ? "ربط جوجل" : "قريبًا")) + "</button></div>" +
       '<div class="set-row"><div class="set-label">ربط رقم الهاتف' +
       '<span class="set-sub" style="display:block;font-size:.78rem;color:#7a6a52;line-height:1.7">' +
-      "ربط رقم الهاتف لسه ما اتفعّلش في هذه النسخة (يلزم مزوّد رسائل مدفوع).</span></div>" +
+      "قريبًا — ربط رقم الهاتف لسه ما اتفعّلش في هذه النسخة.</span></div>" +
       '<button type="button" class="btn btn-outline" id="oneAppPhoneLink" disabled ' +
-      'aria-disabled="true" title="ربط رقم الهاتف لسه ما اتفعّلش">غير مفعَّل بعد</button></div>' +
+      'aria-disabled="true" title="ربط رقم الهاتف قريبًا">قريبًا</button></div>' +
       '<div class="acct-note" id="oneAppAccountMsg" role="status" aria-live="polite"></div>' +
       "</div></div>";
   }

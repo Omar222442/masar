@@ -353,6 +353,12 @@
       };
       updateStatus();
       el("acctOut").onclick = function () {
+        if (!window.__masarLogoutConfirmed && window.__masarConfirmLogout) {
+          window.__masarConfirmLogout(function () {
+            window.__masarLogoutConfirmed = true; el("acctOut").click(); });
+          return;
+        }
+        window.__masarLogoutConfirmed = false;
         var t = s.access_token;
         lsDel(SKEY); render();
         api("/auth/v1/logout", { method: "POST" }, t).catch(function () {});

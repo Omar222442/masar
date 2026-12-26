@@ -1540,6 +1540,12 @@
     }
   }
   function gateLogout() {
+    if (!window.__masarLogoutConfirmed && window.__masarConfirmLogout) {
+      window.__masarConfirmLogout(function () {
+        window.__masarLogoutConfirmed = true; gateLogout(); });
+      return;
+    }
+    window.__masarLogoutConfirmed = false;
     var IL = window.MasarIdLink;
     closePanel(); supPanelEl = null;
     supProfile = null; supData = null; supComplex = null; supCircle = null;
@@ -1556,7 +1562,7 @@
     if (mode === "server" && s && s.access_token &&
         (!ilSess || !ilSess.access_token || ilSess.user_id !== (s.user && s.user.id))) {
       try {
-        sessionStorage.setItem("masar_il_session_" + ROLE, JSON.stringify({
+        localStorage.setItem("masar_il_session_" + ROLE, JSON.stringify({
           access_token: s.access_token, refresh_token: s.refresh_token || null,
           user_id: s.user && s.user.id,
           national_id: s.national_id || (ilSess && ilSess.national_id) || null
@@ -1570,6 +1576,7 @@
     gateShell('<div class="rf-card"><p class="rf-note">جاري التحقق من دخولك…</p></div>');
     IL.detect().then(function (mode) {
       bridgeAccountSession(mode);
+      return (IL.ensureFresh ? IL.ensureFresh(ROLE) : Promise.resolve()).then(function () {
       if (!IL.getSession(ROLE)) { location.replace("index.html?role=" + ROLE); return; }
       return IL.myProfile(ROLE).then(function (p) {
         if (p && p.role === ROLE) { hideGate(); if (/[?&]enter=1/.test(location.search)) enterApp(); return; }
@@ -1582,9 +1589,11 @@
       }).catch(function (e) {
         var s = IL.getSession(ROLE);
         if (s && s.access_token && e && e.code === "network") { hideGate(); return; }
-        return IL.signOut(ROLE).then(function () {
-          showGate("انتهت جلستك، ادخل تاني برقم هويتك وكلمة السر.");
-        });
+        /* الدخول متذكّر: لا نمسح الجلسة عند خطأ عابر؛ يدخل ويعيد
+           التحقق لاحقًا، والخروج يدوي فقط. */
+        if (s && s.access_token) { hideGate(); return; }
+        showGate("انتهت جلستك، ادخل تاني برقم هويتك وكلمة السر.");
+      });
       });
     }).catch(function () { location.replace("index.html?role=" + ROLE); });
   }
@@ -1628,7 +1637,7 @@
     }
     if (ROLE === "supervisor") { location.replace("index.html?role=teacher"); return; }
     if (ROLE === "teacher") {
-      window.addEventListener("masar:logout", function () { gateLogout(); });
+      window.addEventListener("masar:logout", function () { window.__masarLogoutConfirmed = true; gateLogout(); });
       gateCheck();
     }
     var obs = new MutationObserver(function () {

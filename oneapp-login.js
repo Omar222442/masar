@@ -183,7 +183,8 @@
     try {
       localStorage.setItem("masar_account_session_v1", JSON.stringify({
         access_token: s.access_token,
-        expires_at: Date.now() + 3600 * 1000,
+        refresh_token: s.refresh_token || null,
+        expires_at: s.expires_at || (Date.now() + 3600 * 1000),
         user: { id: s.user_id }, national_id: s.national_id || null
       }));
     } catch (e) {}
@@ -475,12 +476,25 @@
     if (!btn || on) return;
     btn.classList.add("google-off");
     btn.setAttribute("aria-disabled", "true");
-    btn.title = "الدخول بجوجل لسه ما اتفعّلش على الخادم";
+    btn.title = "الدخول بجوجل قريبًا"; btn.textContent = "الدخول بجوجل — قريبًا";
     if (note) note.textContent =
-      "رقم الهوية هو الأساسي ومعرّف حسابك ودورك. الدخول بجوجل لسه ما اتفعّلش على الخادم، " +
+      "رقم الهوية هو الأساسي ومعرّف حسابك ودورك. الدخول بجوجل قريبًا — لسه ما اتفعّلش على الخادم، " +
       "وهيكون ربطًا إضافيًا اختياريًا من «حسابي» بعد إثبات رقم هويتك، ولا يلغيه.";
   })();
 
+  /* الدخول متذكّر: جلسة موجودة تدخل مباشرة، والخروج يدوي فقط */
+  (function autoEnter() {
+    if (/[?&]stay=1/.test(location.search)) return;
+    var last = null;
+    try { last = localStorage.getItem("masar_oneapp_last_role"); } catch (e) {}
+    var IL = window.MasarIdLink;
+    if (last === "student") {
+      var saved = null;
+      try { saved = JSON.parse(localStorage.getItem("masar_student_session_v1") || "null"); } catch (e) {}
+      if (saved && saved.nid && saved.secret) { goSection("student"); return; }
+    }
+    if (IL && IL.getSession("teacher") && IL.getSession("teacher").access_token) goSection("teacher");
+  })();
   window.__masarOneAppLogin = { setRole: setRole, showMismatch: showMismatch,
     setMsg: setMsg, askGoogleNationalId: askGoogleNationalId,
     handleGoogleAccount: handleGoogleAccount,

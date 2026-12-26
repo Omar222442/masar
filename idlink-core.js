@@ -5,7 +5,7 @@
    - server: Supabase (بعد تشغيل masar-server-id-link.sql مرة واحدة).
    - trial : محاكاة محلية كاملة على هذا الجهاز بنفس قواعد العزل،
              حتى يمكن اختبار التدفق كله قبل تفعيل الخادم.
-   الجلسة في sessionStorage لكل دور لوحده، وبيانات التجربة في
+   الجلسة في localStorage لكل دور لوحده (تفضل بعد قفل التطبيق)، وبيانات التجربة في
    localStorage كأنها الخادم المشترك بين الأدوار على نفس الجهاز. */
 (function () {
   'use strict';
@@ -120,15 +120,20 @@
   function skey(role) { return 'masar_il_session_' + role; }
   function getSession(role) {
     var s = null;
-    try { s = JSON.parse(sessionStorage.getItem(skey(role))); } catch (e) { return null; }
+    try { s = JSON.parse(localStorage.getItem(skey(role))); } catch (e) { s = null; }
+    if (!s) { /* ترحيل جلسة قديمة من sessionStorage */
+      try { s = JSON.parse(sessionStorage.getItem(skey(role))); } catch (e) { s = null; }
+      if (s) setSession(role, s);
+    }
     /* جلسات قديمة قد تحمل بيانات دخول زائدة: تُحذف ولا تظهر أبدًا */
     if (s && s.email) { delete s.email; setSession(role, s); }
     return s;
   }
   function setSession(role, s) {
     try {
-      if (s) sessionStorage.setItem(skey(role), JSON.stringify(s));
-      else sessionStorage.removeItem(skey(role));
+      if (s) localStorage.setItem(skey(role), JSON.stringify(s));
+      else localStorage.removeItem(skey(role));
+      try { sessionStorage.removeItem(skey(role)); } catch (e2) {}
     } catch (e) {}
   }
 
@@ -169,7 +174,37 @@
     });
   }
   function rpc(name, body, token) {
-    return api('/rest/v1/rpc/' + name, { method: 'POST', body: body || {} }, token);
+    return api('/rest/v1/rpc/' + name, { method: 'POST', body: body || {} }, token)
+      .catch(function (e) {
+        if (!e || e.status !== 401) throw e;
+        var roles = ['teacher', 'student', 'supervisor'], chain = Promise.reject(e);
+        roles.forEach(function (r) {
+          var sess = getSession(r);
+          if (sess && sess.access_token === token && sess.refresh_token)
+            chain = refreshSession(r).then(function (ns) {
+              return api('/rest/v1/rpc/' + name, { method: 'POST', body: body || {} }, ns.access_token);
+            });
+        });
+        return chain;
+      });
+  }
+  function refreshSession(role) {
+    var s = getSession(role);
+    if (!s || !s.refresh_token) return Promise.reject(new Error('not_signed_in'));
+    return api('/auth/v1/token?grant_type=refresh_token', { method: 'POST', body: { refresh_token: s.refresh_token } })
+      .then(function (d) {
+        var ns = { access_token: d.access_token, refresh_token: d.refresh_token || s.refresh_token,
+          expires_at: Date.now() + ((d.expires_in || 3600) * 1000),
+          user_id: (d.user && d.user.id) || s.user_id, national_id: s.national_id };
+        setSession(role, ns); return ns;
+      });
+  }
+  function ensureFresh(role) {
+    var s = getSession(role);
+    if (!s || !s.access_token) return Promise.resolve(null);
+    if (s.expires_at && s.expires_at > Date.now() + 60000) return Promise.resolve(s);
+    if (!s.refresh_token) return Promise.resolve(s);
+    return refreshSession(role).catch(function () { return getSession(role); });
   }
   function authToken(role) {
     var s = getSession(role);
@@ -217,6 +252,8 @@
     mode: function () { return mode; },
     errAr: errAr,
     getSession: getSession,
+    refreshSession: refreshSession,
+    ensureFresh: ensureFresh,
     signOut: function (role) { setSession(role, null); return Promise.resolve(); },
     resetTrial: function () {
       try { localStorage.removeItem(DBKEY); } catch (e) {}
@@ -234,14 +271,14 @@
         created = api('/auth/v1/signup', { method: 'POST', body: { email: internalAccount(nid), password: password } })
           .then(function (data) {
             if (data && data.access_token) {
-              setSession(role, { access_token: data.access_token, user_id: data.user && data.user.id, national_id: nid });
+              setSession(role, { access_token: data.access_token, refresh_token: data.refresh_token || null, expires_at: Date.now() + ((data.expires_in || 3600) * 1000), user_id: data.user && data.user.id, national_id: nid });
               return data;
             }
             /* لا جلسة فورية: جرّب الدخول مباشرة بنفس البيانات */
             return api('/auth/v1/token?grant_type=password', {
               method: 'POST', body: { email: internalAccount(nid), password: password }
             }).then(function (d2) {
-              setSession(role, { access_token: d2.access_token, user_id: d2.user && d2.user.id, national_id: nid });
+              setSession(role, { access_token: d2.access_token, refresh_token: d2.refresh_token || null, expires_at: Date.now() + ((d2.expires_in || 3600) * 1000), user_id: d2.user && d2.user.id, national_id: nid });
               return d2;
             });
           });
@@ -273,7 +310,7 @@
         attempt = api('/auth/v1/token?grant_type=password', {
           method: 'POST', body: { email: internalAccount(nid), password: password }
         }).then(function (data) {
-          setSession(role, { access_token: data.access_token, user_id: data.user && data.user.id, national_id: nid });
+          setSession(role, { access_token: data.access_token, refresh_token: data.refresh_token || null, expires_at: Date.now() + ((data.expires_in || 3600) * 1000), user_id: data.user && data.user.id, national_id: nid });
           return data;
         });
       } else {
