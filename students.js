@@ -17,7 +17,7 @@
   function save(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
   function esc(t) { return String(t == null ? "" : t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
   function session() { return ls(SKEY, null); }
-  function teacherId() { var s = session(); return (s && (s.user && s.user.id || s.email)) || "demo-teacher"; }
+  function teacherId() { var s = session(); return (s && ((s.user && s.user.id) || s.national_id)) || "demo-teacher"; }
   function sha(t) {
     return crypto.subtle.digest("SHA-256", new TextEncoder().encode("masar:" + t)).then(function (b) {
       return Array.from(new Uint8Array(b)).map(function (x) { return x.toString(16).padStart(2, "0"); }).join("");
@@ -44,6 +44,7 @@
     if (/secret_must_be_6/.test(m)) return "الرمز السري لازم يكون 6 أرقام.";
     if (/invalid_credentials/.test(m)) return "رقم الهوية أو الرمز السري غير صحيح.";
     if (/locked/.test(m)) return "الحساب موقوف مؤقتًا بعد محاولات غلط كتير، جرّب بعد 15 دقيقة.";
+    if (/secret_change_unavailable/.test(m)) return "تغيير الرمز السري من عندك لسه ما اتفعّلش على الخادم. كلم معلمك يغيّره لك دلوقتي.";
     if (/not_signed_in/.test(m)) return "سجّل دخولك بحساب الشيخ الأول من الإعدادات.";
     if (/failed to fetch|network/i.test(m)) return "لا يوجد اتصال بالإنترنت، حاول مرة أخرى.";
     return "حدث خطأ، حاول مرة أخرى.";
@@ -195,9 +196,47 @@
     }
     return localLogin(nid, secret);
   }
+  /* وضع التجربة المحلي: الطالب اللي المعلم ضافه داخل حلقة محفوظ في
+     قاعدة التجربة المشتركة على الجهاز، فيدخل منها برقم هويته. */
+  function trialHash(t) {
+    var h = 5381; t = String(t);
+    for (var i = 0; i < t.length; i++) h = ((h * 33) ^ t.charCodeAt(i)) >>> 0;
+    return "h" + h.toString(36);
+  }
+  function trialDb() { return ls("masar_idlink_trial_db_v1", null); }
+  function trialStudent(nid) {
+    var d = trialDb();
+    if (!d || !Array.isArray(d.students)) return null;
+    var st = d.students.find(function (x) { return x.national_id === nid; });
+    return st ? { d: d, st: st } : null;
+  }
+  function trialSave(d) { save("masar_idlink_trial_db_v1", d); }
+  function trialPub(d, st) {
+    var c = (d.circles || []).find(function (x) { return x.id === st.circle_id; });
+    var tp = (d.profiles || []).find(function (x) {
+      return x.national_id === st.teacher_national_id && x.role === "teacher";
+    });
+    var out = pub(st);
+    out.circle_name = c ? c.name : "";
+    out.teacher_name = tp ? tp.name : "";
+    return out;
+  }
   function localLogin(nid, secret) {
     var all = localAll(), st = all.find(function (x) { return x.national_id === nid; });
-    if (!st) return Promise.reject(new Error("invalid_credentials"));
+    if (!st) {
+      var tr = trialStudent(nid);
+      if (!tr) return Promise.reject(new Error("invalid_credentials"));
+      var tst = tr.st;
+      if (tst.lockedUntil && tst.lockedUntil > Date.now()) return Promise.reject(new Error("locked"));
+      if (tst.secret !== trialHash(secret)) {
+        tst.failed = (tst.failed || 0) + 1;
+        if (tst.failed >= 5) tst.lockedUntil = Date.now() + 15 * 60 * 1000;
+        trialSave(tr.d);
+        return Promise.reject(new Error(tst.lockedUntil > Date.now() ? "locked" : "invalid_credentials"));
+      }
+      tst.failed = 0; tst.lockedUntil = null; trialSave(tr.d);
+      return Promise.resolve(trialPub(tr.d, tst));
+    }
     if (st.locked_until && st.locked_until > Date.now()) return Promise.reject(new Error("locked"));
     return sha(secret).then(function (h) {
       if (h !== st.secret_hash) {
@@ -207,6 +246,65 @@
         throw new Error(st.locked_until > Date.now() ? "locked" : "invalid_credentials");
       }
       st.failed = 0; st.locked_until = 0; localSave(all); return pub(st);
+    });
+  }
+
+  /* الطالب يغيّر رمزه السري بنفسه برقم هويته والرمز القديم.
+     قبل تفعيل الخادم (الدالة غير موجودة): رسالة واضحة وتدهور
+     آمن، من غير تغيير محلي وهمي لطالب على الخادم. */
+  function studentChangeOwnSecret(nid, oldSecret, newSecret) {
+    nid = String(nid || "").trim();
+    oldSecret = String(oldSecret || "").trim();
+    newSecret = String(newSecret || "").trim();
+    if (!/^[0-9]{6}$/.test(newSecret)) return Promise.reject(new Error("secret_must_be_6_digits"));
+    if (serverReady !== false) {
+      return api("/rest/v1/rpc/masar_student_change_secret", {
+        method: "POST",
+        body: { p_national_id: nid, p_old_secret: oldSecret, p_new_secret: newSecret }
+      }).then(function (r) {
+        serverReady = true;
+        if (r && r.error) throw new Error(r.error);
+        return r;
+      }).catch(function (e) {
+        if (isMissing(e)) throw new Error("secret_change_unavailable");
+        if (/failed to fetch|network/i.test(e.message || "")) {
+          serverReady = false;
+          return localChangeOwnSecret(nid, oldSecret, newSecret);
+        }
+        throw e;
+      });
+    }
+    return localChangeOwnSecret(nid, oldSecret, newSecret);
+  }
+  function localChangeOwnSecret(nid, oldSecret, newSecret) {
+    var all = localAll(), st = all.find(function (x) { return x.national_id === nid; });
+    if (!st) {
+      var tr = trialStudent(nid);
+      if (!tr) return Promise.reject(new Error("secret_change_unavailable"));
+      var tst = tr.st;
+      if (tst.lockedUntil && tst.lockedUntil > Date.now()) return Promise.reject(new Error("locked"));
+      if (tst.secret !== trialHash(oldSecret)) {
+        tst.failed = (tst.failed || 0) + 1;
+        if (tst.failed >= 5) tst.lockedUntil = Date.now() + 15 * 60 * 1000;
+        trialSave(tr.d);
+        return Promise.reject(new Error(tst.lockedUntil > Date.now() ? "locked" : "invalid_credentials"));
+      }
+      tst.secret = trialHash(newSecret); tst.failed = 0; tst.lockedUntil = null;
+      trialSave(tr.d);
+      return Promise.resolve(trialPub(tr.d, tst));
+    }
+    if (st.locked_until && st.locked_until > Date.now()) return Promise.reject(new Error("locked"));
+    return sha(oldSecret).then(function (h) {
+      if (h !== st.secret_hash) {
+        st.failed = (st.failed || 0) + 1;
+        if (st.failed >= 5) st.locked_until = Date.now() + 15 * 60 * 1000;
+        localSave(all);
+        throw new Error(st.locked_until > Date.now() ? "locked" : "invalid_credentials");
+      }
+      return sha(newSecret).then(function (h2) {
+        st.secret_hash = h2; st.failed = 0; st.locked_until = 0; localSave(all);
+        return pub(st);
+      });
     });
   }
 
@@ -232,7 +330,7 @@
     ".stu-teacher-bar{position:fixed;inset-inline:12px;bottom:12px;z-index:9500;background:#5c3d2e;color:#fff8e7;" +
     "border-radius:14px;padding:10px 12px;display:flex;gap:10px;align-items:center;box-shadow:0 6px 24px rgba(0,0,0,.25)}" +
     ".stu-teacher-bar span{flex:1;font-weight:700;font-size:.9rem}" +
-    /* رأس جدول الطالب: واضح ومحاذى في النص، من غير قص من اليمين ولا إيميل الشيخ عند الطالب */
+    /* رأس جدول الطالب: واضح ومحاذى في النص، من غير قص من اليمين ولا بيانات حساب الشيخ عند الطالب */
     "body.student-app #acctChip{display:none !important}" +
     "body.student-readonly,body.teacher-viewing-student{overflow-x:hidden !important}" +
     "body.student-readonly .app-header,body.teacher-viewing-student .app-header{box-sizing:border-box;width:100%;max-width:100vw}" +
@@ -742,6 +840,7 @@
       '<input id="stuLoginSecret" placeholder="الرمز السري 6 أرقام" inputmode="numeric" maxlength="6" type="password" dir="ltr" style="text-align:left">' +
       '<div class="stu-row"><button type="button" class="btn btn-primary" id="stuLogin">دخول</button></div>' +
       '<div class="stu-msg" id="stuLoginMsg"></div>' +
+      '<p class="stu-note">المعلم يضيف رقم هويتك الأول، وبعدين تدخل برقم هويتك والرمز السري اللي سلّمه لك.</p>' +
       '<p class="stu-note">نسيت الرمز السري؟ كلم الشيخ وهو يغيّره لك من عنده.</p></div>');
     var m = ov.querySelector("#stuLoginMsg");
     ov.querySelector("#stuLogin").onclick = function () {
@@ -1001,6 +1100,15 @@
       '<p class="stu-note">رقم الهوية / البطاقة: <span dir="ltr">' + esc(st.national_id) + '</span></p>' +
       '<p class="stu-note">عدد جداولي: ' + ((st.schedules || []).length) + '</p>' +
       '<p class="stu-note">رقم الإصدار: <b>1.2</b></p></div>' +
+      '<div class="stu-card"><b>تغيير الرمز السري</b>' +
+      '<label class="stu-note" style="display:block;margin-top:10px">الرمز السري الحالي</label>' +
+      '<input id="stuSecretOld" type="password" inputmode="numeric" maxlength="6" autocomplete="current-password" dir="ltr" style="text-align:left">' +
+      '<label class="stu-note" style="display:block;margin-top:10px">الرمز السري الجديد (٦ أرقام)</label>' +
+      '<input id="stuSecretNew" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password" dir="ltr" style="text-align:left">' +
+      '<label class="stu-note" style="display:block;margin-top:10px">تأكيد الرمز السري الجديد</label>' +
+      '<input id="stuSecretNew2" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password" dir="ltr" style="text-align:left">' +
+      '<div class="stu-row"><button type="button" class="btn btn-primary" id="stuSecretChange">تغيير الرمز السري</button></div>' +
+      '<div class="stu-msg" id="stuSecretMsg"></div></div>' +
       '<div class="stu-card"><b>الإعدادات</b>' +
       '<div class="stu-row"><button type="button" class="btn btn-outline" id="stuInstructions">التعليمات</button>' +
       '<button type="button" class="btn btn-outline" id="stuNotifyBtn2">تفعيل الإشعارات</button>' +
@@ -1011,6 +1119,30 @@
       var m = ov.querySelector("#stuAcctMsg"); msg(m, "جاري التحديث…", true);
       studentLogin(studentCreds.nid, studentCreds.secret).then(function (st2) { currentStudent = st2; studentSettings(st2); },
         function (e) { msg(m, friendly(e)); });
+    };
+    ov.querySelector("#stuSecretChange").onclick = function () {
+      var sm = ov.querySelector("#stuSecretMsg");
+      var oldS = ov.querySelector("#stuSecretOld").value.trim();
+      var newS = ov.querySelector("#stuSecretNew").value.trim();
+      var newS2 = ov.querySelector("#stuSecretNew2").value.trim();
+      if (!/^[0-9]{6}$/.test(oldS)) return msg(sm, "اكتب رمزك السري الحالي (٦ أرقام).");
+      if (!/^[0-9]{6}$/.test(newS)) return msg(sm, "الرمز السري الجديد لازم يكون ٦ أرقام.");
+      if (newS !== newS2) return msg(sm, "تأكيد الرمز الجديد مش زي الرمز الجديد. اكتبه تاني.");
+      if (newS === oldS) return msg(sm, "الرمز الجديد زي الحالي. اختار رمزًا مختلفًا.");
+      msg(sm, "جاري التغيير…", true);
+      studentChangeOwnSecret(st.national_id, oldS, newS).then(function () {
+        /* تحديث بيانات الدخول المحفوظة على الجهاز بالرمز الجديد */
+        studentCreds = { nid: st.national_id, secret: newS };
+        save(STUKEY, studentCreds);
+        ov.querySelector("#stuSecretOld").value = "";
+        ov.querySelector("#stuSecretNew").value = "";
+        ov.querySelector("#stuSecretNew2").value = "";
+        msg(sm, "تم تغيير الرمز السري ✓ ادخل بعد كده برقم هويتك والرمز الجديد.", true);
+      }, function (e) {
+        var m2 = String((e && e.message) || e || "");
+        if (/invalid_credentials/.test(m2)) return msg(sm, "الرمز السري الحالي غير صحيح.");
+        msg(sm, friendly(e));
+      });
     };
     ov.querySelector("#stuInstructions").onclick = function () { if (window.__masarInstructions) window.__masarInstructions.open(); };
     ov.querySelector("#stuNotifyBtn2").onclick = function () { enableNotifications(); };
@@ -1099,5 +1231,5 @@
     }
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
-  window.__masarStudents = { teacherScreen: teacherScreen, studentScreen: studentScreen, addStudent: addStudent, studentLogin: studentLogin, listStudents: listStudents, setSchedules: setSchedules, deleteStudent: deleteStudent, archiveStudent: archiveStudent, archivedLocalIds: archivedLocalIds, changeStudentSecret: changeStudentSecret, backupStudents: backupStudents, restoreStudents: restoreStudents, session: session, api: api, friendly: friendly, isStudent: IS_STUDENT };
+  window.__masarStudents = { teacherScreen: teacherScreen, studentScreen: studentScreen, addStudent: addStudent, studentLogin: studentLogin, listStudents: listStudents, setSchedules: setSchedules, deleteStudent: deleteStudent, archiveStudent: archiveStudent, archivedLocalIds: archivedLocalIds, changeStudentSecret: changeStudentSecret, studentChangeOwnSecret: studentChangeOwnSecret, backupStudents: backupStudents, restoreStudents: restoreStudents, session: session, api: api, friendly: friendly, isStudent: IS_STUDENT };
 })();

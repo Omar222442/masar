@@ -400,64 +400,127 @@
     };
   }
 
-  /* حلقات المعلم عبر ربط رقم الهوية (المشرف/المجمعات) */
+  /* حلقات المعلم عبر ربط رقم الهوية (المشرف/المجمعات):
+     الدخول والتسجيل برقم هوية المعلم فقط، في خطوة واحدة. */
+  var rfNotice = "";
   function circlesPanel() {
     var IL = window.MasarIdLink;
     if (!IL) { openPanel("حلقاتي", '<div class="rf-card"><p class="rf-note">ربط الحلقات غير متاح في هذه النسخة.</p></div>'); return; }
     var p = openPanel("حلقاتي", '<div class="rf-card"><p class="rf-note">جاري تحميل حلقاتك…</p></div>');
     IL.detect().then(function (mode) {
-      /* جلسة حساب المعلم الحالية نفسها تُستخدم للربط، بلا دخول ثانٍ */
+      /* جلسة حساب المعلم الحالية إن كانت موجودة وصالحة تُستخدم
+         كما هي من غير دخول ثانٍ، ومن غير أي بيانات دخول زائدة. */
       var s = S() && S().session();
-      if (mode === "server" && s && s.access_token) {
-        try { sessionStorage.setItem("masar_il_session_teacher", JSON.stringify({ access_token: s.access_token, user_id: s.user && s.user.id, email: s.email })); } catch (e) {}
+      var ilSess = IL.getSession("teacher");
+      if (mode === "server" && s && s.access_token &&
+          (!ilSess || !ilSess.access_token || ilSess.user_id !== (s.user && s.user.id))) {
+        try {
+          sessionStorage.setItem("masar_il_session_teacher", JSON.stringify({
+            access_token: s.access_token, user_id: s.user && s.user.id,
+            national_id: s.national_id || (ilSess && ilSess.national_id) || null
+          }));
+        } catch (e) {}
       }
       if (!IL.getSession("teacher")) return circlesLogin(p, mode);
       return IL.myProfile("teacher").then(function (prof) {
         if (!prof) return circlesClaim(p);
-        if (prof.role !== "teacher") { p.querySelector(".rf-wrap").innerHTML += '<div class="rf-card"><p class="rf-note">الحساب ده مربوط بدور تاني في المنظومة.</p></div>'; return; }
+        if (prof.role !== "teacher") {
+          p.querySelector(".rf-card").innerHTML =
+            '<h3>الحساب ده مش حساب معلم</h3><p class="rf-note">الحساب مربوط بدور تاني في المنظومة. سجّل الخروج وادخل برقم هوية المعلم.</p>' +
+            '<div class="rf-row"><button type="button" class="btn btn-outline" id="rfIlOut">تسجيل الخروج</button></div>';
+          p.querySelector("#rfIlOut").onclick = function () {
+            IL.signOut("teacher").then(function () { circlesPanel(); });
+          };
+          return;
+        }
         return IL.teacherOverview().then(function (ov) { circlesView(p, ov, mode); });
-      }).catch(function (e) { circlesLogin(p, mode, IL.errAr(e)); });
+      }).catch(function (e) {
+        /* جلسة غير صالحة: ارجع لشاشة الدخول برقم الهوية */
+        IL.signOut("teacher").then(function () { circlesLogin(p, mode, IL.errAr(e)); });
+      });
     });
   }
   function circlesLogin(p, mode, err) {
-    p.querySelector(".rf-card").innerHTML =
-      "<h3>دخول المعلم لربط الحلقات</h3>" +
-      (err ? '<p class="rf-msg rf-err">' + esc(err) + "</p>" : "") +
-      (mode === "server" ? '<p class="rf-note">سجّل دخولك بحساب المعلم من الإعدادات الأول، وبعدين ارجع هنا عشان حلقاتك تظهر برقم هويتك.</p>' : "") +
-      '<label class="rf-note">الإيميل</label><input id="rfIlEmail" type="email">' +
-      '<label class="rf-note">كلمة السر</label><input id="rfIlPass" type="password">' +
-      '<div class="rf-row"><button type="button" class="btn btn-primary" id="rfIlIn">دخول</button>' +
-      '<button type="button" class="btn btn-outline" id="rfIlUp">إنشاء حساب معلم</button></div>' +
-      '<div class="rf-msg" id="rfIlMsg"></div>';
     var IL = window.MasarIdLink;
+    p.querySelector(".rf-card").innerHTML =
+      "<h3>دخول المعلم برقم الهوية</h3>" +
+      (err ? '<p class="rf-msg rf-err">' + esc(err) + "</p>" : "") +
+      '<p class="rf-note">المشرف بيضيف رقم هويتك على حلقتك الأول، وانت تسجل برقم هويتك فتلاقي حلقاتك جاهزة.</p>' +
+      '<label class="rf-note">رقم هوية المعلم</label><input id="rfIlNid" inputmode="numeric" autocomplete="off" dir="ltr" style="text-align:left">' +
+      '<label class="rf-note">اسم المعلم (عند التسجيل أول مرة)</label><input id="rfIlName" autocomplete="off">' +
+      '<label class="rf-note">كود التفعيل (لو المشرف سلّمه لك)</label><input id="rfIlAct" autocomplete="off">' +
+      '<p class="rf-note">لو المشرف حط كود تفعيل لحلقتك، اكتبه هنا وانت بتسجل أول مرة. لو ما سلّمكش كود، سيبه فاضي.</p>' +
+      '<label class="rf-note">كلمة السر</label><input id="rfIlPass" type="password" autocomplete="current-password">' +
+      '<div class="rf-row"><button type="button" class="btn btn-primary" id="rfIlIn">دخول</button>' +
+      '<button type="button" class="btn btn-outline" id="rfIlUp">تسجيل حساب معلم جديد</button></div>' +
+      '<div class="rf-msg" id="rfIlMsg"></div>';
     function go(up) {
-      var email = p.querySelector("#rfIlEmail").value, pass = p.querySelector("#rfIlPass").value;
-      (up ? IL.signUp("teacher", email, pass) : IL.signIn("teacher", email, pass))
-        .then(function () { circlesPanel(); })
-        .catch(function (e) { pmsg(p.querySelector("#rfIlMsg"), IL.errAr(e), true); });
+      var nid = p.querySelector("#rfIlNid").value,
+          name = p.querySelector("#rfIlName").value,
+          act = p.querySelector("#rfIlAct").value,
+          pass = p.querySelector("#rfIlPass").value;
+      var m = p.querySelector("#rfIlMsg");
+      pmsg(m, "لحظة…");
+      (up ? IL.registerWithId("teacher", nid, name, pass, act)
+          : IL.loginWithId("teacher", nid, pass, name, act))
+        .then(function (res) {
+          if (res && res.migrated)
+            rfNotice = "تم نقل حسابك القديم وبياناتك لرقم هويتك ✓ ادخل بعد كده برقم هويتك وكلمة السر.";
+          circlesPanel();
+        })
+        .catch(function (e) { pmsg(m, IL.errAr(e), true); });
     }
     p.querySelector("#rfIlIn").onclick = function () { go(false); };
     p.querySelector("#rfIlUp").onclick = function () { go(true); };
   }
   function circlesClaim(p) {
+    /* استكمال فقط: جلسة موجودة ولسه ما اتربطتش برقم هوية */
+    var IL = window.MasarIdLink;
+    var sess = IL.getSession("teacher") || {};
     p.querySelector(".rf-card").innerHTML =
-      "<h3>ربط حسابك برقم الهوية</h3>" +
-      '<p class="rf-note">اكتب رقم هويتك زي ما المشرف كتبه على حلقتك، وهتلاقي حلقاتك وطلابها جاهزين.</p>' +
-      '<label class="rf-note">اسم المعلم</label><input id="rfIlName">' +
-      '<label class="rf-note">رقم هوية المعلم</label><input id="rfIlNid" inputmode="numeric">' +
-      '<div class="rf-row"><button type="button" class="btn btn-primary" id="rfIlClaim">ربط والدخول</button></div>' +
+      "<h3>استكمال بيانات حسابك</h3>" +
+      '<p class="rf-note">اكتب اسمك ورقم هويتك زي ما المشرف كتبه على حلقتك، وهتلاقي حلقاتك وطلابها جاهزين.</p>' +
+      '<label class="rf-note">اسم المعلم</label><input id="rfIlName" autocomplete="off">' +
+      '<label class="rf-note">رقم هوية المعلم</label><input id="rfIlNid" inputmode="numeric" autocomplete="off" dir="ltr" style="text-align:left" value="' + esc(sess.national_id || "") + '">' +
+      '<label class="rf-note">كود التفعيل (لو المشرف سلّمه لك)</label><input id="rfIlAct" autocomplete="off">' +
+      '<div class="rf-row"><button type="button" class="btn btn-primary" id="rfIlClaim">حفظ والدخول</button>' +
+      '<button type="button" class="btn btn-outline" id="rfIlOut">تسجيل الخروج</button></div>' +
+      '<div id="rfMigBox" style="display:none">' +
+      '<p class="rf-note">رقم الهوية ده كان مربوط بحساب قديم. اكتب كلمة سر حسابك القديم عشان ننقل حسابك وبياناتك لرقم هويتك.</p>' +
+      '<label class="rf-note">كلمة سر الحساب القديم</label><input id="rfOldPass" type="password" autocomplete="current-password">' +
+      '<div class="rf-row"><button type="button" class="btn btn-primary" id="rfMigGo">نقل حسابي القديم</button></div></div>' +
       '<div class="rf-msg" id="rfIlMsg"></div>';
     p.querySelector("#rfIlClaim").onclick = function () {
-      window.MasarIdLink.claimProfile("teacher", p.querySelector("#rfIlNid").value, p.querySelector("#rfIlName").value)
+      IL.claimProfile("teacher", p.querySelector("#rfIlNid").value,
+          p.querySelector("#rfIlName").value, p.querySelector("#rfIlAct").value)
         .then(function () { circlesPanel(); })
-        .catch(function (e) { pmsg(p.querySelector("#rfIlMsg"), window.MasarIdLink.errAr(e), true); });
+        .catch(function (e) {
+          pmsg(p.querySelector("#rfIlMsg"), IL.errAr(e), true);
+          if (e && (e.code === "national_id_taken" || e.code === "profile_already_claimed"))
+            p.querySelector("#rfMigBox").style.display = "";
+        });
+    };
+    p.querySelector("#rfMigGo").onclick = function () {
+      IL.migrateIdAccount(p.querySelector("#rfIlNid").value, p.querySelector("#rfOldPass").value)
+        .then(function (mig) {
+          if (!mig || !mig.migrated)
+            return pmsg(p.querySelector("#rfIlMsg"), "ما لقيناش حساب قديم يتنقل برقم الهوية ده. تأكد من رقم الهوية وكلمة السر القديمة.", true);
+          rfNotice = "تم نقل حسابك القديم وبياناتك لرقم هويتك ✓";
+          circlesPanel();
+        })
+        .catch(function (e) { pmsg(p.querySelector("#rfIlMsg"), IL.errAr(e), true); });
+    };
+    p.querySelector("#rfIlOut").onclick = function () {
+      IL.signOut("teacher").then(function () { circlesPanel(); });
     };
   }
   function circlesView(p, ov, mode) {
     var circles = ov.circles || [];
-    var html = '<div class="rf-card"><h3>' + esc(ov.profile.name || "المعلم") + '</h3>' +
+    var html = (rfNotice ? '<div class="rf-card"><p class="rf-msg">' + esc(rfNotice) + "</p></div>" : "") +
+      '<div class="rf-card"><h3>' + esc(ov.profile.name || "المعلم") + '</h3>' +
       '<p class="rf-note">رقم الهوية: <span dir="ltr">' + esc(ov.profile.national_id) + "</span>" +
-      (mode === "trial" ? " — وضع تجريبي محلي" : "") + "</p></div>";
+      (mode === "trial" ? " — وضع تجريبي محلي" : "") + "</p>" +
+      '<div class="rf-row"><button type="button" class="btn btn-outline" id="rfIlLogout">تسجيل الخروج من حلقاتي</button></div></div>';
     if (!circles.length) html += '<div class="rf-card"><p class="rf-note">لا توجد حلقات مربوطة برقم هويتك بعد. المشرف ينشئ الحلقة ويكتب رقم هويتك عليها.</p></div>';
     circles.forEach(function (c) {
       html += '<div class="rf-card"><h3>' + esc(c.name) + "</h3>" +
@@ -477,7 +540,12 @@
         '<div class="rf-msg" id="rfCircleMsg"></div></div>';
     }
     p.querySelector(".rf-wrap").innerHTML = '<div class="rf-head"><h2>حلقاتي</h2><button type="button" class="btn btn-outline" id="rfClose2">رجوع</button></div>' + html;
+    rfNotice = "";
     p.querySelector("#rfClose2").onclick = closePanel;
+    var lo = p.querySelector("#rfIlLogout");
+    if (lo) lo.onclick = function () {
+      window.MasarIdLink.signOut("teacher").then(function () { circlesPanel(); });
+    };
     var add = p.querySelector("#rfCircleAdd");
     if (add) add.onclick = function () {
       window.MasarIdLink.addStudentToCircle(

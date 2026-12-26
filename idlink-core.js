@@ -1,4 +1,6 @@
-/* مسار — نواة ربط المنظومة برقم الهوية.
+/* مسار — نواة ربط المنظومة والدخول برقم الهوية فقط.
+   الدخول والتسجيل برقم الهوية وكلمة السر فقط، ولا تظهر
+   للمستخدم أي بيانات دخول أخرى في أي شاشة أو رسالة أو إعدادات.
    وضعان بنفس الواجهة والقواعد:
    - server: Supabase (بعد تشغيل masar-server-id-link.sql مرة واحدة).
    - trial : محاكاة محلية كاملة على هذا الجهاز بنفس قواعد العزل،
@@ -17,6 +19,39 @@
   function hash(s) { var h = 5381; s = String(s); for (var i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0; return 'h' + h.toString(36); }
   function fail(code) { var e = new Error(code); e.code = code; throw e; }
 
+  /* رقم الهوية هو اسم الدخول الوحيد: يُطبَّع (trim + حروف صغيرة)
+     ويُقبل فقط [0-9a-z-]{4,24}. الحساب الداخلي على الخادم يتبني
+     منه تلقائيًا ولا يظهر للمستخدم أبدًا. */
+  function normNid(v) {
+    var nid = String(v == null ? '' : v).trim().toLowerCase();
+    if (!/^[0-9a-z-]{4,24}$/.test(nid)) fail('invalid_national_id');
+    return nid;
+  }
+  function internalAccount(nid) { return 'id.' + nid + '@id.masar.app'; }
+
+  /* قفل محاولات محلي على هذا الجهاز فقط: ٥ محاولات فاشلة توقف
+     الدخول ١٥ دقيقة لنفس الدور ورقم الهوية على هذا الجهاز. */
+  var LOCKKEY = 'masar_il_login_lock_v1';
+  function lockAll() {
+    try { return JSON.parse(localStorage.getItem(LOCKKEY)) || {}; } catch (e) { return {}; }
+  }
+  function lockSave(all) { try { localStorage.setItem(LOCKKEY, JSON.stringify(all)); } catch (e) {} }
+  function checkLocalLock(role, nid) {
+    var st = lockAll()[role + ':' + nid];
+    if (st && st.until > Date.now()) fail('local_locked');
+  }
+  function noteLoginFail(role, nid) {
+    var all = lockAll(), k = role + ':' + nid, st = all[k] || { n: 0, until: 0 };
+    st.n = (st.n || 0) + 1;
+    if (st.n >= 5) { st.until = Date.now() + 15 * 60 * 1000; st.n = 0; }
+    all[k] = st; lockSave(all);
+    return st.until > Date.now();
+  }
+  function clearLoginFails(role, nid) {
+    var all = lockAll();
+    if (all[role + ':' + nid]) { delete all[role + ':' + nid]; lockSave(all); }
+  }
+
   var ERR = {
     not_signed_in: 'سجّل الدخول أولًا.',
     invalid_role: 'نوع الحساب غير صحيح.',
@@ -31,9 +66,16 @@
     secret_must_be_6_digits: 'الرمز السري لازم يكون ٦ أرقام.',
     invalid_credentials: 'رقم الهوية أو الرمز السري غير صحيح.',
     locked: 'الدخول موقوف مؤقتًا بعد محاولات غلط كتير. جرّب بعد شوية أو اسأل معلمك.',
-    email_taken: 'الإيميل ده مسجّل بالفعل. سجّل الدخول بدل إنشاء حساب.',
+    local_locked: 'محاولات دخول غلط كتير على الجهاز ده، فالدخول موقوف مؤقتًا على هذا الجهاز فقط لمدة ١٥ دقيقة. جرّب بعدها.',
+    invalid_national_id: 'رقم الهوية لازم يكون من ٤ إلى ٢٤ رقمًا أو حرفًا إنجليزيًا أو شرطة، من غير مسافات أو رموز.',
+    id_account_exists: 'رقم الهوية ده مسجل بالفعل، سجّل الدخول.',
     weak_password: 'كلمة السر قصيرة. اكتب ٦ حروف أو أرقام على الأقل.',
-    invalid_login: 'الإيميل أو كلمة السر غير صحيحة.',
+    invalid_login: 'رقم الهوية أو كلمة السر غير صحيحة.',
+    activation_required: 'المشرف حط كود تفعيل لحلقتك. اكتب كود التفعيل اللي سلّمه لك المشرف في خانته وجرّب تاني، ولو الكود مش معاك كلم المشرف.',
+    activation_invalid: 'كود التفعيل غير صحيح. تأكد منه من المشرف وجرّب تاني.',
+    invalid_activation_code: 'كود التفعيل غير صحيح. تأكد منه من المشرف وجرّب تاني.',
+    migration_password_mismatch: 'رقم الهوية ده كان مربوط بحساب قديم، وكلمة السر اللي كتبتها مش هي كلمة سر الحساب القديم. سجّل الدخول بكلمة السر اللي أنشأت بيها الحساب دلوقتي، وبعدين اكتب كلمة سر حسابك القديم في شاشة استكمال البيانات عشان حسابك وبياناتك يتنقلوا لرقم هويتك.',
+    secret_change_unavailable: 'تغيير الرمز السري من عندك لسه ما اتفعّلش على الخادم. كلم معلمك يغيّره لك دلوقتي.',
     network: 'تعذر الاتصال بالخادم. تأكد من النت وجرّب تاني.',
     server: 'حصل خطأ في الخادم. جرّب تاني.'
   };
@@ -73,7 +115,11 @@
   /* ---------- جلسات الأدوار (منفصلة تمامًا) ---------- */
   function skey(role) { return 'masar_il_session_' + role; }
   function getSession(role) {
-    try { return JSON.parse(sessionStorage.getItem(skey(role))); } catch (e) { return null; }
+    var s = null;
+    try { s = JSON.parse(sessionStorage.getItem(skey(role))); } catch (e) { return null; }
+    /* جلسات قديمة قد تحمل بيانات دخول زائدة: تُحذف ولا تظهر أبدًا */
+    if (s && s.email) { delete s.email; setSession(role, s); }
+    return s;
   }
   function setSession(role, s) {
     try {
@@ -100,12 +146,16 @@
         try { data = t ? JSON.parse(t) : null; } catch (e) {}
         if (!r.ok) {
           var msg = (data && (data.message || data.msg || data.error_description || data.error)) || '';
+          var code = (data && data.code) || '';
+          var missing = r.status === 404 || code === 'PGRST202' || code === 'PGRST205' ||
+            /could not find/i.test(msg);
           var known = Object.keys(ERR).filter(function (k) { return msg.indexOf(k) >= 0; })[0];
-          if (known) fail(known);
-          if (/already registered|already exists/i.test(msg)) fail('email_taken');
+          if (known) { var ke = new Error(known); ke.code = known; ke.status = r.status; ke.missing = missing; throw ke; }
+          if (/already registered|already exists/i.test(msg)) fail('id_account_exists');
           if (/password/i.test(msg) && /short|weak|least/i.test(msg)) fail('weak_password');
           if (/invalid login credentials/i.test(msg)) fail('invalid_login');
-          fail('server');
+          var se = new Error('server'); se.code = 'server'; se.status = r.status; se.missing = missing;
+          throw se;
         }
         return data;
       });
@@ -154,6 +204,7 @@
   /* ---------- واجهة موحدة ---------- */
   var IL = {
     detect: detect,
+    normalizeNationalId: normNid,
     mode: function () { return mode; },
     errAr: errAr,
     getSession: getSession,
@@ -163,52 +214,150 @@
       ['supervisor', 'teacher', 'student'].forEach(function (r) { setSession(r, null); });
     },
 
-    signUp: function (role, email, password) {
-      email = String(email || '').trim().toLowerCase();
-      if (!email) fail('invalid_login');
+    /* التسجيل برقم الهوية: ينشئ الحساب الداخلي، ثم يحاول ترحيل
+       أي حساب قديم مربوط بنفس رقم الهوية (بنفس كلمة السر القديمة)
+       قبل الربط. غياب دالة الترحيل على الخادم لا يكسر التسجيل. */
+    signUp: function (role, nationalId, password) {
+      var nid = normNid(nationalId);
       if (String(password || '').length < 6) fail('weak_password');
+      var created;
       if (mode === 'server') {
-        return api('/auth/v1/signup', { method: 'POST', body: { email: email, password: password } })
+        created = api('/auth/v1/signup', { method: 'POST', body: { email: internalAccount(nid), password: password } })
           .then(function (data) {
             if (data && data.access_token) {
-              setSession(role, { access_token: data.access_token, user_id: data.user && data.user.id, email: email });
+              setSession(role, { access_token: data.access_token, user_id: data.user && data.user.id, national_id: nid });
               return data;
             }
-            /* تأكيد الإيميل مفعّل: جرّب الدخول مباشرة */
-            return IL.signIn(role, email, password);
+            /* لا جلسة فورية: جرّب الدخول مباشرة بنفس البيانات */
+            return api('/auth/v1/token?grant_type=password', {
+              method: 'POST', body: { email: internalAccount(nid), password: password }
+            }).then(function (d2) {
+              setSession(role, { access_token: d2.access_token, user_id: d2.user && d2.user.id, national_id: nid });
+              return d2;
+            });
           });
+      } else {
+        var d = db();
+        if (d.accounts.some(function (a) { return a.national_id === nid; })) fail('id_account_exists');
+        var acc = { id: uid(), national_id: nid, pass: hash(password) };
+        d.accounts.push(acc); saveDb(d);
+        setSession(role, { user_id: acc.id, national_id: nid });
+        created = Promise.resolve(acc);
       }
-      var d = db();
-      if (d.accounts.some(function (a) { return a.email === email; })) fail('email_taken');
-      var acc = { id: uid(), email: email, pass: hash(password) };
-      d.accounts.push(acc); saveDb(d);
-      setSession(role, { user_id: acc.id, email: email });
-      return Promise.resolve(acc);
+      return created.then(function (data) {
+        return IL.migrateIdAccount(nid, password).then(function (mig) {
+          data = data || {};
+          data.national_id = nid;
+          data.migrated = !!(mig && mig.migrated);
+          data.migration_unavailable = !!(mig && mig.unavailable);
+          return data;
+        });
+      });
     },
 
-    signIn: function (role, email, password) {
-      email = String(email || '').trim().toLowerCase();
+    signIn: function (role, nationalId, password) {
+      var nid = normNid(nationalId);
+      checkLocalLock(role, nid);
+      var attempt;
+      try {
       if (mode === 'server') {
-        return api('/auth/v1/token?grant_type=password', { method: 'POST', body: { email: email, password: password } })
-          .then(function (data) {
-            setSession(role, { access_token: data.access_token, user_id: data.user && data.user.id, email: email });
-            return data;
-          });
+        attempt = api('/auth/v1/token?grant_type=password', {
+          method: 'POST', body: { email: internalAccount(nid), password: password }
+        }).then(function (data) {
+          setSession(role, { access_token: data.access_token, user_id: data.user && data.user.id, national_id: nid });
+          return data;
+        });
+      } else {
+        var d = db();
+        var acc = d.accounts.filter(function (a) {
+          return a.national_id === nid && a.pass === hash(password);
+        })[0];
+        if (!acc) fail('invalid_login');
+        setSession(role, { user_id: acc.id, national_id: nid });
+        attempt = Promise.resolve(acc);
       }
-      var d = db();
-      var acc = d.accounts.filter(function (a) { return a.email === email && a.pass === hash(password); })[0];
-      if (!acc) fail('invalid_login');
-      setSession(role, { user_id: acc.id, email: email });
-      return Promise.resolve(acc);
+      } catch (e) { attempt = Promise.reject(e); }
+      return attempt.then(function (data) {
+        clearLoginFails(role, nid);
+        return data;
+      }, function (e) {
+        if (e && e.code === 'invalid_login' && noteLoginFail(role, nid)) fail('local_locked');
+        throw e;
+      });
     },
 
-    claimProfile: function (role, nationalId, name) {
-      var nid = String(nationalId || '').trim();
+    /* ترحيل حساب قديم (كان دخوله ببيانات أخرى) لنفس رقم الهوية،
+       بشرط كلمة سر الحساب القديم. يرجع {migrated:true/false}،
+       أو {migrated:false, unavailable:true} قبل تفعيل الخادم،
+       أو خطأ migration_password_mismatch. */
+    migrateIdAccount: function (nationalId, password) {
+      var nid = normNid(nationalId);
+      if (mode === 'server') {
+        var s = getSession('supervisor'), t = getSession('teacher');
+        var token = (s && s.national_id === nid && s.access_token) ||
+          (t && t.national_id === nid && t.access_token) || null;
+        return rpc('masar_migrate_id_account', {
+          p_national_id: nid, p_password: password
+        }, token || undefined).then(function (r) {
+          if (r && r.error) fail(r.error);
+          return { migrated: !!(r && r.migrated) };
+        }).catch(function (e) {
+          if (e && e.code === 'migration_password_mismatch') throw e;
+          if (e && (e.missing || e.code === 'server')) return { migrated: false, unavailable: true };
+          throw e;
+        });
+      }
+      var sess = ['supervisor', 'teacher'].map(getSession).filter(function (x) {
+        return x && x.national_id === nid && x.user_id;
+      })[0];
+      if (!sess) return Promise.resolve({ migrated: false });
+      var d = db();
+      var oldProfile = d.profiles.filter(function (p) {
+        return p.national_id === nid && p.user_id !== sess.user_id;
+      })[0];
+      if (!oldProfile) return Promise.resolve({ migrated: false });
+      var oldAcc = d.accounts.filter(function (a) { return a.id === oldProfile.user_id; })[0];
+      if (!oldAcc || oldAcc.pass !== hash(password)) fail('migration_password_mismatch');
+      var oldId = oldProfile.user_id;
+      oldProfile.user_id = sess.user_id;
+      d.complexes.forEach(function (x) { if (x.supervisor_id === oldId) x.supervisor_id = sess.user_id; });
+      d.circles.forEach(function (c) { if (c.supervisor_id === oldId) c.supervisor_id = sess.user_id; });
+      d.students.forEach(function (st) { if (st.teacher_id === oldId) st.teacher_id = sess.user_id; });
+      saveDb(d);
+      return Promise.resolve({ migrated: true });
+    },
+
+    /* كشف تفعيل عقد الدخول برقم الهوية على الخادم (تدهور آمن) */
+    idLoginPing: function () {
+      if (mode !== 'server') return Promise.resolve(false);
+      return rpc('masar_idlogin_ping', {}).then(function () { return true; })
+        .catch(function () { return false; });
+    },
+
+    claimProfile: function (role, nationalId, name, activationCode) {
+      var nid = normNid(nationalId);
       name = String(name || '').trim();
-      if (!nid) fail('national_id_required');
+      var code = String(activationCode || '').trim();
       if (!name) fail('name_required');
       if (mode === 'server') {
-        return rpc('masar_claim_profile', { p_role: role, p_national_id: nid, p_name: name }, authToken(role));
+        return rpc('masar_claim_profile', {
+          p_role: role, p_national_id: nid, p_name: name,
+          p_activation_code: code || null
+        }, authToken(role)).then(function (r) {
+          if (r && r.error) fail(r.error);
+          return r;
+        }).catch(function (e) {
+          /* قبل تفعيل العقد الجديد: الربط الأساسي يشتغل بالصيغة القديمة */
+          if (e && e.missing) {
+            return rpc('masar_claim_profile', {
+              p_role: role, p_national_id: nid, p_name: name
+            }, authToken(role)).then(function (r) {
+              if (r && r.error) fail(r.error);
+              return r;
+            });
+          }
+          throw e;
+        });
       }
       var s = getSession(role);
       if (!s || !s.user_id) fail('not_signed_in');
@@ -220,6 +369,13 @@
       } else {
         if (d.profiles.some(function (p) { return p.national_id === nid; })) fail('national_id_taken');
         if (d.students.some(function (st) { return st.national_id === nid; })) fail('national_id_taken');
+        if (role === 'teacher') {
+          var codes = d.circles
+            .filter(function (c) { return c.teacher_national_id === nid && c.teacher_activation_hash; })
+            .map(function (c) { return c.teacher_activation_hash; });
+          if (codes.length && !code) fail('activation_required');
+          if (codes.length && codes.indexOf(hash('masar-act:' + code)) < 0) fail('activation_invalid');
+        }
         mine = { user_id: s.user_id, national_id: nid, role: role, name: name };
         d.profiles.push(mine);
       }
@@ -230,6 +386,55 @@
       }
       saveDb(d);
       return Promise.resolve({ role: mine.role, national_id: mine.national_id, name: mine.name });
+    },
+
+    /* خطوة واحدة: تسجيل برقم الهوية + الاسم (+ كود التفعيل إن وُجد)
+       فيجد المستخدم حلقاته/مجمعاته بعدها مباشرة. */
+    registerWithId: function (role, nationalId, name, password, activationCode) {
+      var nid = normNid(nationalId);
+      name = String(name || '').trim();
+      if (!name) fail('name_required');
+      return IL.signUp(role, nid, password).then(function (data) {
+        var migrated = !!(data && data.migrated);
+        return IL.myProfile(role).then(function (p) {
+          if (p && p.role === role && p.national_id === nid) {
+            return { profile: p, migrated: migrated };
+          }
+          return IL.claimProfile(role, nid, name, activationCode).then(function (prof) {
+            return { profile: prof, migrated: migrated };
+          });
+        });
+      });
+    },
+
+    /* خطوة واحدة: دخول برقم الهوية. لو الحساب لسه ما اتربطش
+       (أول مرة أو ترحيل اتأخر تفعيله) يكمل الربط بالاسم والكود. */
+    loginWithId: function (role, nationalId, password, name, activationCode) {
+      var nid = normNid(nationalId);
+      return IL.signIn(role, nid, password).then(function () {
+        return IL.myProfile(role);
+      }).then(function (p) {
+        if (p) return { profile: p, migrated: false };
+        return IL.migrateIdAccount(nid, password).catch(function (e) {
+          /* كلمة سر الدخول الجديدة مش هي القديمة: نكمل لشاشة
+             الاستكمال، وهناك يقدر يكتب كلمة سر حسابه القديم */
+          if (e && e.code === 'migration_password_mismatch') return { migrated: false };
+          throw e;
+        }).then(function (mig) {
+          return IL.myProfile(role).then(function (p2) {
+            if (p2) return { profile: p2, migrated: !!(mig && mig.migrated) };
+            return IL.claimProfile(role, nid, name, activationCode).then(function (prof) {
+              return { profile: prof, migrated: !!(mig && mig.migrated) };
+            }).catch(function (e) {
+              /* رقم الهوية مربوط بحساب قديم: شاشة الاستكمال
+                 تعرض نقل الحساب القديم بكلمة سره */
+              if (e && (e.code === 'national_id_taken' || e.code === 'profile_already_claimed'))
+                return { profile: null, migrated: false, needsCompletion: true };
+              throw e;
+            });
+          });
+        });
+      });
     },
 
     myProfile: function (role) {
@@ -332,21 +537,43 @@
       return Promise.resolve();
     },
 
-    createCircle: function (complexId, name, teacherNid, teacherName) {
+    createCircle: function (complexId, name, teacherNid, teacherName, activationCode) {
       name = String(name || '').trim();
-      teacherNid = String(teacherNid || '').trim();
+      teacherNid = normNid(teacherNid);
       teacherName = String(teacherName || '').trim();
+      var code = String(activationCode || '').trim();
       if (!name) fail('name_required');
-      if (!teacherNid) fail('national_id_required');
       if (mode === 'server') {
         var s = getSession('supervisor');
-        return api('/rest/v1/masar_circles', {
-          method: 'POST',
-          body: {
-            complex_id: complexId, supervisor_id: s.user_id, name: name,
-            teacher_national_id: teacherNid, teacher_name: teacherName
-          }
-        }, authToken('supervisor')).then(function (rows) { return rows[0]; });
+        var insert = function () {
+          return api('/rest/v1/masar_circles', {
+            method: 'POST',
+            body: {
+              complex_id: complexId, supervisor_id: s.user_id, name: name,
+              teacher_national_id: teacherNid, teacher_name: teacherName
+            }
+          }, authToken('supervisor')).then(function (rows) {
+            var row = rows[0] || {};
+            /* الكود لا يُحفظ بحساب ضعيف في العميل: قبل تفعيل الخادم
+               تنشأ الحلقة من غير كود، والواجهة تنبّه المشرف. */
+            row.activation_saved = !code;
+            return row;
+          });
+        };
+        if (!code) return insert();
+        return rpc('masar_supervisor_create_circle', {
+          p_complex_id: complexId, p_name: name,
+          p_teacher_national_id: teacherNid, p_teacher_name: teacherName,
+          p_activation_code: code
+        }, authToken('supervisor')).then(function (r) {
+          if (r && r.error) fail(r.error);
+          var row = (Array.isArray(r) ? r[0] : r) || {};
+          row.activation_saved = true;
+          return row;
+        }).catch(function (e) {
+          if (e && e.missing) return insert();
+          throw e;
+        });
       }
       requireRole('supervisor', 'supervisor');
       var s2 = getSession('supervisor');
@@ -355,7 +582,9 @@
       if (!x) fail('circle_not_found');
       var c = {
         id: uid(), complex_id: complexId, supervisor_id: s2.user_id, name: name,
-        teacher_national_id: teacherNid, teacher_name: teacherName
+        teacher_national_id: teacherNid, teacher_name: teacherName,
+        teacher_activation_hash: code ? hash('masar-act:' + code) : null,
+        activation_saved: true
       };
       d.circles.push(c); saveDb(d);
       return Promise.resolve(c);
@@ -368,8 +597,7 @@
         if (!body.name) fail('name_required');
       }
       if (fields.teacher_national_id != null) {
-        body.teacher_national_id = String(fields.teacher_national_id).trim();
-        if (!body.teacher_national_id) fail('national_id_required');
+        body.teacher_national_id = normNid(fields.teacher_national_id);
       }
       if (fields.teacher_name != null) body.teacher_name = String(fields.teacher_name).trim();
       if (mode === 'server') {
@@ -587,6 +815,40 @@
       return Promise.resolve(out);
     },
 
+    /* الطالب يغيّر رمزه السري بنفسه (القديم + جديد ٦ أرقام).
+       قبل تفعيل الخادم: رسالة واضحة من غير كسر أي شيء. */
+    studentChangeSecret: function (nationalId, oldSecret, newSecret) {
+      var nid = String(nationalId || '').trim();
+      oldSecret = String(oldSecret || '').trim();
+      newSecret = String(newSecret || '').trim();
+      if (!nid) fail('invalid_credentials');
+      if (!/^[0-9]{6}$/.test(newSecret)) fail('secret_must_be_6_digits');
+      if (mode === 'server') {
+        return rpc('masar_student_change_secret', {
+          p_national_id: nid, p_old_secret: oldSecret, p_new_secret: newSecret
+        }).then(function (r) {
+          if (r && r.error) fail(r.error);
+          return r;
+        }).catch(function (e) {
+          if (e && e.missing) fail('secret_change_unavailable');
+          throw e;
+        });
+      }
+      var d = db();
+      var st = d.students.filter(function (v) { return v.national_id === nid; })[0];
+      if (!st) fail('invalid_credentials');
+      if (st.lockedUntil && st.lockedUntil > Date.now()) fail('locked');
+      if (st.secret !== hash(oldSecret)) {
+        st.failed = (st.failed || 0) + 1;
+        if (st.failed >= 5) st.lockedUntil = Date.now() + 15 * 60 * 1000;
+        saveDb(d);
+        fail('invalid_credentials');
+      }
+      st.secret = hash(newSecret); st.failed = 0; st.lockedUntil = null;
+      saveDb(d);
+      return Promise.resolve(studentOut(st));
+    },
+
     /* تقدم الطالب من جداوله: يدعم جدول التجربة (lessons) وجدول
        التطبيق الحالي (marks.checks / marks.evals). */
     progressOf: function (schedules) {
@@ -627,11 +889,12 @@
 
   /* كل الدوال غير المتزامنة ترجع Promise دائمًا: أخطاء التحقق
      المتزامنة تتحول لرفض يتلقط بـ catch ويظهر رسالة داخل الصفحة. */
-  ['signUp', 'signIn', 'claimProfile', 'myProfile', 'supervisorOverview',
+  ['signUp', 'signIn', 'migrateIdAccount', 'idLoginPing', 'claimProfile',
+   'registerWithId', 'loginWithId', 'myProfile', 'supervisorOverview',
    'createComplex', 'renameComplex', 'deleteComplex', 'createCircle',
    'updateCircle', 'deleteCircle', 'teacherOverview', 'addStudentToCircle',
    'moveStudent', 'setSchedules', 'changeStudentSecret', 'deleteStudent',
-   'studentLogin'].forEach(function (name) {
+   'studentLogin', 'studentChangeSecret'].forEach(function (name) {
     var orig = IL[name];
     IL[name] = function () {
       try { return Promise.resolve(orig.apply(IL, arguments)); }
