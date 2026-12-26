@@ -4,7 +4,7 @@
   "use strict";
   var CFG = window.MASAR_UPDATE_CONFIG || {};
   var CURRENT_VERSION = CFG.currentVersion || "2.0";
-  var CURRENT_CODE = Number(CFG.currentCode || 52);
+  var CURRENT_CODE = Number(CFG.currentCode || 58);
   function role() {
     if (window.MASAR_APP_MODE === "teacher" || window.MASAR_APP_MODE === "student") return window.MASAR_APP_MODE;
     if (/student\.html/.test(location.pathname)) return "student";
@@ -14,13 +14,13 @@
   function manifestUrl() {
     if (CFG.manifestUrl) return CFG.manifestUrl;
     var r = role();
-    /* التطبيق الواحد (تجريبي): فحص التحديث من نفس الموقع التجريبي */
-    return "version.json";
+    /* فحص التحديث من الموقع الأساسي دائمًا (داخل التطبيق والموقع) */
+    return "https://masar-3tt.pages.dev/version.json";
   }
   function downloadUrl() {
     if (CFG.downloadUrl) return CFG.downloadUrl;
     var r = role();
-    return "download.html";
+    return "https://masar-3tt.pages.dev/download.html";
   }
   var SNOOZE_KEY = "masar_update_snooze_v1";
   var lastInfo = null;
@@ -43,9 +43,9 @@
   }
   function demoInfo() {
     return {
-      version: "1.1", versionCode: CURRENT_CODE + 1, mandatory: false,
+      version: "2.0", versionCode: CURRENT_CODE + 1, mandatory: false,
       title: "فيه تحديث جديد لمسار 🌿",
-      notes: "رسالة تجريبية: لما ينزل إصدار جديد هتظهر الرسالة دي، ودوس «حدّث الآن» يوديك لصفحة دخول مسار.",
+      notes: "لما ينزل إصدار جديد هتظهر الرسالة دي جوه التطبيق، ودوس «حدّث الآن» يوديك لصفحة التحميل.",
       downloadUrl: downloadUrl()
     };
   }
@@ -67,7 +67,7 @@
   function snoozed(info) {
     try {
       var s = JSON.parse(lsGet(SNOOZE_KEY) || "null");
-      return s && s.version === String(info.version) && Date.now() < Number(s.until || 0);
+      return s && Number(s.code || 0) >= Number(info.versionCode || info.code || 0) && Number(info.versionCode || info.code || 0) > 0;
     } catch (e) { return false; }
   }
   function show(info) {
@@ -103,10 +103,10 @@
     row.appendChild(go);
     if (!info.mandatory) {
       var later = document.createElement("button");
-      later.type = "button"; later.textContent = "لاحقًا";
+      later.type = "button"; later.textContent = "لاحقًا"; /* إغلاقها لا يعيدها لنفس النسخة */
       later.style.cssText = "flex:1;min-width:110px;background:#fffdf6;color:#5c3d2e;border:1px solid #c9a227;font:inherit;font-weight:800;border-radius:12px;padding:12px;cursor:pointer";
       later.onclick = function () {
-        lsSet(SNOOZE_KEY, JSON.stringify({ version: String(info.version), until: Date.now() + 24 * 60 * 60 * 1000 }));
+        lsSet(SNOOZE_KEY, JSON.stringify({ version: String(info.version), code: Number(info.versionCode || info.code || 0) }));
         modal.remove();
       };
       row.appendChild(later);

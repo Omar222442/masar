@@ -1344,7 +1344,7 @@
      بيانات السيرفر الحالية (حلقات المعلم وطلابه وجداولهم)، قابلة
      للفتح، ولا تُكتب في masar_projects فلا تختلط بمشاريع المعلم
      ولا تكسر عزل الطلاب (المعلم يرى طلابه هو فقط من عرضه). */
-  var studentPlansCache = null, studentPlansLoading = false;
+  var studentPlansCache = null, studentPlansLoading = false, teacherOverviewCache = null;
   function studentPlansData() {
     var IL = window.MasarIdLink;
     function fromStudents(students, circleOf) {
@@ -1363,6 +1363,7 @@
         if (!IL.getSession("teacher")) throw new Error("no_teacher_session");
         return IL.teacherOverview();
       }).then(function (ov) {
+        teacherOverviewCache = ov;
         var out = [];
         (ov.circles || []).forEach(function (c) {
           out = out.concat(fromStudents(c.students, function () { return c.name; }));
@@ -1484,6 +1485,55 @@
     };
   }
 
+  /* ----- أول دخول للمعلم -----
+     معلم جديد بلا أي حلقة: شاشة بسيطة تطلب اسم الحلقة واسم
+     المعلم بس، وبها تتعمل حلقته الأولى. من عنده حلقة لا تظهر له. */
+  var firstCircleShown = false;
+  function maybeFirstCircle() {
+    var ov = teacherOverviewCache;
+    if (firstCircleShown || !ov || (ov.circles || []).length) return;
+    firstCircleShown = true;
+    var IL = window.MasarIdLink;
+    var body = '<div class="stu-card" id="firstCircleCard">' +
+      '<h3 style="margin:0 0 8px;color:#5c3d2e">أهلًا بيك في مسار 🌿</h3>' +
+      '<p class="stu-note">سجل اسم الحلقة واسم المعلم بس، وحلقتك الأولى هتتعمل على طول.</p>' +
+      '<label class="stu-note">اسم الحلقة</label>' +
+      '<input id="fcCircleName" autocomplete="off" style="width:100%;box-sizing:border-box;padding:12px;border:1px solid #c9a227;border-radius:12px;font:inherit;margin:4px 0 12px">' +
+      '<label class="stu-note">اسم المعلم</label>' +
+      '<input id="fcTeacherName" autocomplete="off" value="' + esc((ov.profile && ov.profile.name) || "") + '" style="width:100%;box-sizing:border-box;padding:12px;border:1px solid #c9a227;border-radius:12px;font:inherit;margin:4px 0 12px">' +
+      '<div class="stu-row"><button type="button" class="btn btn-primary" id="fcCreate" style="width:100%">إنشاء حلقتي</button></div>' +
+      '<div class="stu-msg" id="fcMsg" style="margin-top:8px"></div></div>';
+    var ovEl = openOverlay(head("أول دخول", true) + body);
+    var btn = ovEl.querySelector("#fcCreate");
+    btn.onclick = function () {
+      var cname = ovEl.querySelector("#fcCircleName").value.trim();
+      var tname = ovEl.querySelector("#fcTeacherName").value.trim();
+      var m = ovEl.querySelector("#fcMsg");
+      if (!cname) { m.textContent = "اكتب اسم الحلقة الأول."; m.className = "stu-msg stu-err"; return; }
+      if (!tname) { m.textContent = "اكتب اسم المعلم."; m.className = "stu-msg stu-err"; return; }
+      btn.disabled = true; m.textContent = "لحظة…"; m.className = "stu-msg";
+      var nid = ov.profile && ov.profile.national_id;
+      var saveName = (IL && IL.claimProfile && nid)
+        ? IL.claimProfile("teacher", nid, tname, "") : Promise.resolve();
+      saveName.then(function () { return IL.teacherCreateCircle(cname); })
+        .then(function () {
+          ovEl.querySelector("#firstCircleCard").innerHTML =
+            '<h3 style="margin:0 0 8px;color:#5c3d2e">تم إنشاء حلقتك ✓</h3>' +
+            '<p class="stu-note">حلقة «' + esc(cname) + '» جاهزة يا ' + esc(tname) +
+            '. ضيف طلابك عليها من «طلابي» برقم هوية كل طالب.</p>' +
+            '<div class="stu-row"><button type="button" class="btn btn-primary" id="fcDone" style="width:100%">تمام</button></div>';
+          ovEl.querySelector("#fcDone").onclick = function () {
+            closeOverlay(); studentPlansCache = null; prefetchTeacherData();
+          };
+        })
+        .catch(function (e) {
+          btn.disabled = false;
+          m.textContent = (IL && IL.errAr) ? IL.errAr(e) : "حدث خطأ، حاول مرة أخرى.";
+          m.className = "stu-msg stu-err";
+        });
+    };
+  }
+
   /* ----- جلب تلقائي فور الدخول -----
      أول ما المعلم يدخل تُجلب حلقاته وطلابه وخططهم من السيرفر على
      طول دون زر تحديث أو فتح صفحة، مع حالة تحميل واضحة في الرئيسية
@@ -1516,6 +1566,7 @@
         fetchBanner('<p class="stu-note" style="margin:0">تم جلب بياناتك من السيرفر ✓ ' +
           plans.length + ' خطة طالب جاهزة في «المشاريع».</p>');
         setTimeout(function () { fetchBanner(null); }, 4000);
+        maybeFirstCircle();
       } else {
         var b = fetchBanner('<p class="stu-msg stu-err" style="margin:0">تعذّر جلب بياناتك من السيرفر دلوقتي. تأكد من النت وحاول تاني.</p>' +
           '<div class="stu-row" style="margin-top:8px"><button type="button" class="btn btn-primary" id="stuFetchRetry">إعادة المحاولة</button></div>');
@@ -1585,6 +1636,7 @@
     wrap.id = "stuEntry"; wrap.className = "stu-row"; wrap.style.margin = "10px 0";
     /* لا زر دخول طالب عند الشيخ: الطالب له موقعه المنفصل student.html */
     wrap.innerHTML = '<button type="button" class="btn btn-primary" id="btnStudents">طلابي</button>' +
+      '<a id="qrWhatsAppHome" href="https://chat.whatsapp.com/KJldQEsdBGzIllCwg0umft?s=qt&p=a&iam=2" target="_blank" rel="noopener" title="مجموعة واتساب تطبيق مسار" style="display:inline-block;text-align:center;text-decoration:none;color:#5c3d2e;font-size:12px"><img src="qr-whatsapp.png" alt="QR مجموعة واتساب تطبيق مسار" style="width:72px;height:72px;border-radius:10px;display:block">واتساب</a>' +
       '<a class="btn btn-outline" id="btnWhatsAppGroup" href="https://chat.whatsapp.com/KJldQEsdBGzIllCwg0umft?s=qt&p=a&iam=2" target="_blank" rel="noopener" style="text-decoration:none;text-align:center">مجموعة واتساب «تطبيق مسار»</a>';
     var start = document.getElementById("btnNewProj");
     if (start && start.nextSibling) home.insertBefore(wrap, start.nextSibling); else home.appendChild(wrap);

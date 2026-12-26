@@ -48,14 +48,26 @@ button:disabled{opacity:.55;cursor:default}
   <button type="button" data-dl>تحميل التطبيق</button>
   <div class="status" aria-live="polite"></div>
 </section>
+<section class="app-card" id="qr-card" aria-label="رموز QR" style="margin-top:18px">
+  <h2>امسح وادخل على طول</h2>
+  <div style="display:flex;gap:18px;justify-content:center;flex-wrap:wrap">
+    <a href="https://masar-3tt.pages.dev/download.html" style="text-decoration:none;color:#5b4020;font-weight:700">
+      <img src="qr-download.png" alt="QR تحميل تطبيق مسار" style="width:170px;height:170px;border-radius:14px;display:block;margin:0 auto 8px">
+      تحميل التطبيق</a>
+    <a href="https://chat.whatsapp.com/KJldQEsdBGzIllCwg0umft?s=qt&p=a&iam=2" target="_blank" rel="noopener" style="text-decoration:none;color:#5b4020;font-weight:700">
+      <img src="qr-whatsapp.png" alt="QR مجموعة واتساب تطبيق مسار" style="width:170px;height:170px;border-radius:14px;display:block;margin:0 auto 8px">
+      مجموعة واتساب «تطبيق مسار»</a>
+  </div>
+  <p class="desc">انضم لمجموعة الواتساب عشان توصلك تحديثات التطبيق وأخبار الحلقات.</p>
+</section>
 <p class="foot"><a href="https://chat.whatsapp.com/KJldQEsdBGzIllCwg0umft?s=qt&p=a&iam=2" target="_blank" rel="noopener">مجموعة واتساب «تطبيق مسار»</a> • <a href="./">الموقع</a> • <a href="https://www.facebook.com/share/1FgjKMwbrE/">فيسبوك</a> • <a href="./feedback.html">أرسل ملاحظاتك</a> • <a href="./privacy.html">سياسة الخصوصية</a></p>
 </div>
 <script>
 (function(){
 'use strict';
 /* تطبيق واحد فقط. عدد الأجزاء والحجم والبصمة تملؤها حزمة النشر. */
-var APP={name:'مسار',dir:'apk-oneapp-v57',query:'?v=57',parts:480,size:44185836,
-  sha:'9285df5c196667b592a84ef25b65f75310367889d246793604bf9f9aa96a0e2b',file:'masar-oneapp-v2.0-57.apk',versionFile:'version.json'};
+var APP={name:'مسار',dir:'apk-oneapp-v58',query:'?v=58',parts:480,size:44189932,
+  sha:'b9b29d19af438e7712ac2e7a25b865fc02865937658f58c4f7bfb9ca538e2fa1',file:'masar-oneapp-v2.0-58.apk',versionFile:'version.json'};
 var busy=false, savedUrl=null;
 function card(){return document.getElementById('card-oneapp');}
 function statusBox(){return card().querySelector('.status');}
