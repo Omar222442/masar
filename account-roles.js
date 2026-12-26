@@ -32,6 +32,45 @@
   function parse(v, d) { try { var x = JSON.parse(v); return x == null ? d : x; } catch (e) { return d; } }
   function session() { return parse(lsGet(SKEY), null); }
   function nowISO() { return new Date().toISOString(); }
+  /* الدخول برقم الهوية فقط: المعروض للمستخدم رقم هويته، والربط الداخلي مخفي تمامًا */
+  function normalizeNid(v) {
+    var nid = String(v == null ? "" : v).trim().toLowerCase()
+      .replace(/[٠-٩]/g, function (d) { return String(d.charCodeAt(0) - 1632); })
+      .replace(/[۰-۹]/g, function (d) { return String(d.charCodeAt(0) - 1776); });
+    return /^[0-9a-z-]{4,24}$/.test(nid) ? nid : "";
+  }
+  function nidToLoginId(nid) { return "id." + nid + "@id.masar.app"; }
+  function nidFromSession(s) {
+    if (!s) return "";
+    var stored = normalizeNid(s.national_id || "");
+    if (stored) return stored;
+    var internal = String((s.user && s.user.email) || s.email || "");
+    var m = /^id\.([0-9a-z-]{4,24})@id\.masar\.app$/.exec(internal);
+    return m ? m[1] : "";
+  }
+  /* قفل محلي على الجهاز بعد 5 محاولات دخول فاشلة: 15 دقيقة */
+  var LOCK_KEY = "masar_idlogin_lock_v1";
+  function lockState() {
+    var st = parse(lsGet(LOCK_KEY), null) || {};
+    st = { fails: +st.fails || 0, until: +st.until || 0 };
+    if (st.until && st.until <= Date.now()) { st = { fails: 0, until: 0 }; lsSet(LOCK_KEY, JSON.stringify(st)); }
+    return st;
+  }
+  function lockWaitMin() {
+    var st = lockState();
+    return st.until > Date.now() ? Math.max(1, Math.ceil((st.until - Date.now()) / 60000)) : 0;
+  }
+  function lockMsg(min) {
+    return "محاولات دخول غلط كتير على الجهاز ده. استنى " + min + " دقيقة وحاول تاني. بياناتك على الجهاز محفوظة.";
+  }
+  function noteFail() {
+    var st = lockState();
+    st.fails++;
+    if (st.fails >= 5) { st.until = Date.now() + 15 * 60000; st.fails = 0; }
+    lsSet(LOCK_KEY, JSON.stringify(st));
+    return st;
+  }
+  function clearFails() { lsDel(LOCK_KEY); }
   function touchLocal() { lsSet(LKEY, nowISO()); }
 
   /* رصد أي حفظ محلي لتحديث وقت التعديل (للمزامنة بالأحدث) */
@@ -154,14 +193,36 @@
       });
     });
   }
-  function saveSession(j, email) {
+  function saveSession(j, nid) {
     if (!j || !j.access_token) return null;
+    var prev = session();
+    var clean = normalizeNid(nid || "") || nidFromSession({ user: j.user || null });
     var s = {
       access_token: j.access_token, refresh_token: j.refresh_token || "",
       expires_at: Date.now() + ((j.expires_in || 3600) * 1000),
-      user: j.user || null, email: (j.user && j.user.email) || email || ""
+      user: j.user || null,
+      email: (j.user && j.user.email) || (clean ? nidToLoginId(clean) : ((prev && prev.email) || "")),
+      national_id: clean
     };
     lsSet(SKEY, JSON.stringify(s)); return s;
+  }
+  /* ترحيل حساب قديم عند إنشاء حساب رقم الهوية بنفس كلمة السر القديمة.
+     لو خدمة الترحيل لسه مش مفعّلة على الخادم، الدخول برقم الهوية يشتغل عادي والترحيل يتخطى بصمت. */
+  function tryMigrate(nid, password, token) {
+    return api("/rest/v1/rpc/masar_idlogin_ping", { method: "POST", body: {} }, token).then(function () {
+      return api("/rest/v1/rpc/masar_migrate_id_account",
+        { method: "POST", body: { p_national_id: nid, p_password: password } }, token);
+    }).then(function (r) {
+      var migrated = r === true || (r && r.migrated === true) ||
+        (Array.isArray(r) && r[0] && r[0].migrated === true);
+      return migrated ? "لقينا حسابك القديم ونقلنا بياناتك ✓" : "";
+    }, function (e) {
+      var m = String((e && e.message) || "");
+      if (/migration_password_mismatch/.test(m))
+        return "لقينا حسابك القديم، بس كلمة السر اللي كتبتها مختلفة عن كلمة سر حسابك القديم، فبياناتك القديمة ما اتنقلتش. حسابك الجديد برقم الهوية شغال، وبيانات الجهاز ده محفوظة.";
+      if (e && e.status === 404) return "";
+      return "حسابك الجديد اتعمل، بس ما قدرناش نتأكد من نقل بياناتك القديمة دلوقتي.";
+    });
   }
   function freshToken() {
     var s = session();
@@ -169,7 +230,7 @@
     if (Date.now() < (s.expires_at || 0) - 60000) return Promise.resolve(s);
     if (!s.refresh_token) return Promise.reject(new Error("انتهت الجلسة"));
     return api("/auth/v1/token?grant_type=refresh_token", { method: "POST", body: { refresh_token: s.refresh_token } })
-      .then(function (j) { return saveSession(j, s.email) || s; });
+      .then(function (j) { return saveSession(j, nidFromSession(s)) || s; });
   }
 
   var pushTimer = null, pushing = false;
@@ -227,11 +288,7 @@
     ".acct-box input{width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #d8c9a3;border-radius:10px;background:#fffdf6;font:inherit}" +
     ".acct-row{display:flex;gap:8px;flex-wrap:wrap}.acct-row .btn{flex:1}" +
     ".acct-note{font-size:.82rem;color:#7a6a4f}.acct-err{font-size:.85rem;color:#a33;font-weight:700}" +
-    ".acct-ok{font-size:.85rem;color:#2e7d32;font-weight:700}" +
-    ".acct-forgot{align-self:flex-start;background:none;border:0;color:#8a6d1f;font:inherit;font-weight:700;cursor:pointer;padding:2px 0;text-decoration:underline}" +
-    ".acct-modal{position:fixed;inset:0;z-index:9999;background:rgba(60,40,20,.55);display:flex;align-items:center;justify-content:center;padding:18px}" +
-    ".acct-card{background:#fffaf0;border:2px solid #c9a227;border-radius:18px;max-width:420px;width:100%;padding:22px;box-shadow:0 18px 50px rgba(0,0,0,.25)}" +
-    ".acct-card h3{margin:0 0 8px;color:#5c3d2e}.acct-card input{width:100%;box-sizing:border-box;padding:11px 12px;margin:6px 0;border:1px solid #d8c9a3;border-radius:10px;background:#fffdf6;font:inherit}";
+    ".acct-ok{font-size:.85rem;color:#2e7d32;font-weight:700}" + "";
   document.head.appendChild(style);
 
   var box, chip;
@@ -246,7 +303,7 @@
   function updateStatus() {
     var s = session();
     if (chip) chip.textContent = s
-      ? ("👤 " + (s.email || "حسابي") + (isPending() ? " • بانتظار النت ⏳" : " • متزامن ✓"))
+      ? ("👤 " + (nidFromSession(s) || "حسابي") + (isPending() ? " • بانتظار النت ⏳" : " • متزامن ✓"))
       : "👤 ضيف — سجّل الدخول";
     setSyncNote(statusText());
   }
@@ -256,16 +313,15 @@
   }
   function friendly(e) {
     var m = String((e && e.message) || e || "");
-    if (/invalid login|invalid credentials/i.test(m)) return "الإيميل أو كلمة السر غير صحيحة.";
-    if (/already registered|already exists/i.test(m)) return "هذا الإيميل مسجل من قبل، جرّب تسجيل الدخول.";
+    if (/invalid login|invalid credentials/i.test(m)) return "رقم الهوية أو كلمة السر غير صحيحة.";
+    if (/already registered|already exists/i.test(m)) return "رقم الهوية ده مسجل من قبل، جرّب تسجيل الدخول.";
     if (/password/i.test(m) && /6|short|least/i.test(m)) return "كلمة السر قصيرة، اجعلها 6 أحرف على الأقل.";
-    if (/email/i.test(m) && /confirm/i.test(m)) return "فعّل حسابك من رابط التأكيد في إيميلك ثم سجّل الدخول.";
-    if (/rate limit|too many/i.test(m)) return "حاولت كثيرًا، انتظر قليلًا ثم اطلب رابطًا جديدًا.";
-    if (/otp.*expired|token.*expired|expired.*link|invalid.*token/i.test(m)) return "انتهت صلاحية رابط إعادة التعيين، اطلب رابطًا جديدًا من «نسيت كلمة السر؟».";
+    if (/confirm/i.test(m)) return "تعذّر إتمام إنشاء الحساب دلوقتي، جرّب تسجيل الدخول برقم هويتك وكلمة السر.";
+    if (/rate limit|too many/i.test(m)) return "حاولت كتير، استنى شوية وحاول تاني.";
     if (/failed to fetch|network|load failed/i.test(m)) return isOnline()
       ? "تعذّر الوصول إلى خادم الحسابات، تأكد من اتصالك بالإنترنت وحاول مرة أخرى. بياناتك محفوظة على جهازك."
       : "لا يوجد اتصال بالإنترنت حاليًا، بياناتك محفوظة على جهازك وستتزامن عند عودة الاتصال.";
-    if (/invalid.*email|email.*invalid|unable to validate/i.test(m)) return "الإيميل غير صحيح، تأكد منه وحاول مرة أخرى.";
+    if (/invalid|unable to validate/i.test(m)) return "رقم الهوية غير صحيح، تأكد منه وحاول مرة أخرى.";
     if (/weak|pwned|compromised/i.test(m)) return "كلمة السر ضعيفة، اختر كلمة سر أقوى.";
     if (/signups? (are )?disabled|not allowed/i.test(m)) return "إنشاء الحسابات غير متاح حاليًا، تابع كضيف وبياناتك محفوظة على جهازك.";
     if (/database|server error|internal|unexpected|500|502|503/i.test(m)) return "حدث خطأ في خادم الحسابات، حاول مرة أخرى بعد قليل. بياناتك محفوظة على جهازك.";
@@ -281,13 +337,16 @@
       return;
     }
     if (s) {
+      var nid = nidFromSession(s);
       box.innerHTML =
-        '<p class="acct-note">مسجل الدخول بـ <b dir="ltr" id="acctEmailVal"></b><br>' +
+        '<p class="acct-note">' + (nid
+          ? 'مسجل الدخول برقم الهوية: <b dir="ltr" id="acctNidVal"></b><br>'
+          : 'مسجل الدخول بـ <b>حسابي</b><br>الدخول بقى برقم الهوية، وجلستك الحالية شغالة زي ما هي.<br>') +
         'جداولك وعلامات الصح والتقييم وإعداداتك تُزامَن تلقائيًا.</p>' +
         '<div class="acct-row"><button type="button" class="btn btn-primary" id="acctSync">مزامنة الآن</button>' +
         '<button type="button" class="btn btn-outline" id="acctOut">تسجيل الخروج</button></div>' +
         '<div class="acct-note" id="acctSyncNote"></div><div id="acctMsg"></div>';
-      el("acctEmailVal").textContent = s.email || "";
+      if (nid) el("acctNidVal").textContent = nid;
       el("acctSync").onclick = function () {
         setMsg("");
         syncNow().then(function () { setMsg("تمت المزامنة، أعد فتح المشروع لرؤية أحدث نسخة.", true); },
@@ -302,125 +361,75 @@
       };
     } else {
       box.innerHTML =
-        '<p class="acct-note">سجّل الدخول لمزامنة جداولك بين أجهزتك، أو تابع كضيف وبياناتك محفوظة على جهازك.</p>' +
-        '<input type="email" id="acctEmail" placeholder="الإيميل" autocomplete="email" dir="ltr" style="text-align:left">' +
+        '<p class="acct-note">سجّل الدخول برقم هويتك لمزامنة جداولك بين أجهزتك، أو تابع كضيف وبياناتك محفوظة على جهازك.</p>' +
+        '<input type="text" id="acctNid" placeholder="رقم الهوية" autocomplete="username" autocapitalize="none" spellcheck="false" dir="ltr" style="text-align:left">' +
         '<input type="password" id="acctPass" placeholder="كلمة السر (6 أحرف على الأقل)" autocomplete="current-password">' +
         '<div class="acct-row"><button type="button" class="btn btn-primary" id="acctIn">تسجيل الدخول</button>' +
         '<button type="button" class="btn btn-outline" id="acctUp">إنشاء حساب</button></div>' +
-        '<button type="button" class="acct-forgot" id="acctForgot">نسيت كلمة السر؟</button>' +
+        '<p class="acct-note">لو كان عندك حساب قديم، دوس «إنشاء حساب» برقم هويتك وبنفس كلمة سر حسابك القديم عشان بياناتك تتنقل لحسابك الجديد.</p>' +
+        '<p class="acct-note">احفظ كلمة سرك كويس؛ استعادتها غير متاحة حاليًا لو نسيتها، وبياناتك على الجهاز ده مش هتضيع.</p>' +
         '<div class="acct-note" id="acctSyncNote"></div><div id="acctMsg"></div>';
       updateStatus();
       function creds() {
-        var email = (el("acctEmail").value || "").trim(), pass = el("acctPass").value || "";
-        if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { setMsg("اكتب إيميلًا صحيحًا."); return null; }
-        if (pass.length < 6) { setMsg("كلمة السر 6 أحرف على الأقل."); return null; }
-        return { email: email, password: pass };
-      }
-      function afterAuth(j, email, isNew) {
-        if (!saveSession(j, email)) {
-          setMsg("تم إنشاء الحساب. فعّله من رابط التأكيد في إيميلك ثم سجّل الدخول.", true); return;
+        var nid = normalizeNid(el("acctNid").value);
+        if (!nid) {
+          setMsg("رقم الهوية لازم يكون من 4 لـ 24 رقمًا أو حرفًا إنجليزيًا، ويقبل الشرطة (-) بس، من غير مسافات أو رموز تانية.");
+          el("acctNid").focus(); return null;
         }
+        var pass = el("acctPass").value || "";
+        if (pass.length < 6) { setMsg("كلمة السر 6 أحرف على الأقل."); return null; }
+        return { nid: nid, password: pass };
+      }
+      function afterAuth(j, c, isNew) {
+        if (!saveSession(j, c.nid)) {
+          if (isNew) {
+            api("/auth/v1/token?grant_type=password",
+              { method: "POST", body: { email: nidToLoginId(c.nid), password: c.password } })
+              .then(function (j2) { afterAuth(j2, c, true); },
+                function () { setMsg("تم إنشاء الحساب. جرّب تسجيل الدخول برقم هويتك وكلمة السر.", true); });
+          } else setMsg(friendly(new Error("invalid login")));
+          return;
+        }
+        clearFails();
         render();
         if (isNew) { try { window.dispatchEvent(new CustomEvent('masar:signup')); } catch (e) {} }
-        syncNow().then(function () { setMsg("أهلًا بك، تمت مزامنة بياناتك ✓", true); },
-          function (e) { setMsg("دخلت بنجاح، وستتم المزامنة عند توفر الاتصال. " + friendly(e)); });
+        var mig = isNew ? tryMigrate(c.nid, c.password, session().access_token) : Promise.resolve("");
+        mig.then(function (note) {
+          syncNow().then(function () { setMsg((note ? note + " " : "") + "أهلًا بك، تمت مزامنة بياناتك ✓", true); },
+            function (e) { setMsg((note ? note + " " : "") + "دخلت بنجاح، وستتم المزامنة عند توفر الاتصال. " + friendly(e), !!note); });
+        });
       }
       el("acctIn").onclick = function () {
+        var wait = lockWaitMin();
+        if (wait > 0) { setMsg(lockMsg(wait)); return; }
         var c = creds(); if (!c) return; setMsg("جاري تسجيل الدخول…", true);
-        api("/auth/v1/token?grant_type=password", { method: "POST", body: c })
-          .then(function (j) { afterAuth(j, c.email); }, function (e) { setMsg(friendly(e)); });
-      };
-      el("acctForgot").onclick = function () {
-        var email = (el("acctEmail").value || "").trim();
-        if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { setMsg("اكتب إيميل حسابك أولًا ثم دوس «نسيت كلمة السر؟»."); el("acctEmail").focus(); return; }
-        setMsg("جاري إرسال رابط إعادة التعيين…", true);
-        requestReset(email).then(function () {
-          setMsg("لو الإيميل ده مسجل عندنا، هيوصلك رابط إعادة تعيين كلمة السر. افتح إيميلك ودوس الرابط، وبص في الرسائل غير المرغوبة (Spam) لو ما وصلش.", true);
-        }, function (e) { setMsg(friendly(e)); });
+        api("/auth/v1/token?grant_type=password",
+          { method: "POST", body: { email: nidToLoginId(c.nid), password: c.password } })
+          .then(function (j) { afterAuth(j, c, false); }, function (e) {
+            var m = String((e && e.message) || "");
+            if (/invalid login|invalid credentials/i.test(m)) {
+              var st = noteFail();
+              if (st.until > Date.now()) setMsg(lockMsg(lockWaitMin()));
+              else setMsg("رقم الهوية أو كلمة السر غير صحيحة." +
+                (st.fails >= 3 ? " باقي " + (5 - st.fails) + " محاولات قبل قفل مؤقت على الجهاز ده." : "") +
+                " لو ده أول دخول لك برقم الهوية، دوس «إنشاء حساب» بنفس كلمة سر حسابك القديم.");
+            } else setMsg(friendly(e));
+          });
       };
       el("acctUp").onclick = function () {
         var c = creds(); if (!c) return; setMsg("جاري إنشاء الحساب…", true);
-        api("/auth/v1/signup", { method: "POST", body: c })
-          .then(function (j) { afterAuth(j, c.email, true); }, function (e) { setMsg(friendly(e)); });
+        api("/auth/v1/signup",
+          { method: "POST", body: { email: nidToLoginId(c.nid), password: c.password, data: { national_id: c.nid } } })
+          .then(function (j) {
+            if (j && j.user && Array.isArray(j.user.identities) && j.user.identities.length === 0) {
+              setMsg("رقم الهوية ده مسجل من قبل، جرّب تسجيل الدخول."); return;
+            }
+            afterAuth(j, c, true);
+          }, function (e) { setMsg(friendly(e)); });
       };
     }
   }
 
-  function redirectTarget() {
-    if (/^https?:$/.test(location.protocol)) return location.origin + location.pathname;
-    return "https://masar-3tt.pages.dev/";
-  }
-  function requestReset(email) {
-    return api("/auth/v1/recover?redirect_to=" + encodeURIComponent(redirectTarget()),
-      { method: "POST", body: { email: email } });
-  }
-  function recoveryFromUrl() {
-    var out = {};
-    [location.hash.replace(/^#/, ""), location.search.replace(/^\?/, "")].forEach(function (q) {
-      q.split("&").forEach(function (pair) {
-        if (!pair) return;
-        var i = pair.indexOf("=");
-        var k = decodeURIComponent(i < 0 ? pair : pair.slice(0, i));
-        var v = i < 0 ? "" : decodeURIComponent(pair.slice(i + 1).replace(/\+/g, " "));
-        if (!(k in out)) out[k] = v;
-      });
-    });
-    return out;
-  }
-  function cleanUrl() {
-    try { history.replaceState(null, "", location.pathname); } catch (e) {}
-  }
-  function showResetForm(accessToken, refreshToken) {
-    var old = el("acctResetModal"); if (old) old.remove();
-    var modal = document.createElement("div");
-    modal.className = "acct-modal"; modal.id = "acctResetModal";
-    modal.innerHTML =
-      '<div class="acct-card" role="dialog" aria-modal="true" aria-label="تعيين كلمة سر جديدة">' +
-      '<h3>تعيين كلمة سر جديدة</h3>' +
-      '<p class="acct-note">اكتب كلمة سر جديدة لحسابك. بياناتك وجداولك على هذا الجهاز لن تضيع.</p>' +
-      '<input type="password" id="acctNewPass" placeholder="كلمة السر الجديدة (6 أحرف على الأقل)" autocomplete="new-password">' +
-      '<input type="password" id="acctNewPass2" placeholder="أعد كتابة كلمة السر الجديدة" autocomplete="new-password">' +
-      '<div class="acct-row"><button type="button" class="btn btn-primary" id="acctResetSave">حفظ كلمة السر والدخول</button></div>' +
-      '<div id="acctResetMsg" style="margin-top:8px"></div></div>';
-    document.body.appendChild(modal);
-    var msg = el("acctResetMsg");
-    function rmsg(t, ok) { msg.textContent = t || ""; msg.className = ok ? "acct-ok" : "acct-err"; }
-    setTimeout(function () { var i = el("acctNewPass"); if (i) i.focus(); }, 50);
-    el("acctResetSave").onclick = function () {
-      var p1 = el("acctNewPass").value || "", p2 = el("acctNewPass2").value || "";
-      if (p1.length < 6) { rmsg("كلمة السر 6 أحرف على الأقل."); return; }
-      if (p1 !== p2) { rmsg("كلمتا السر غير متطابقتين."); return; }
-      rmsg("جاري حفظ كلمة السر الجديدة…", true);
-      api("/auth/v1/user", { method: "PUT", body: { password: p1 } }, accessToken)
-        .then(function (user) {
-          saveSession({ access_token: accessToken, refresh_token: refreshToken || "",
-            expires_in: 3600, user: user }, user && user.email);
-          cleanUrl(); modal.remove(); render(); goSettings();
-          setMsg("تم تعيين كلمة السر الجديدة ودخلت حسابك ✓", true);
-          return syncNow().then(function () {
-            setMsg("تم تعيين كلمة السر الجديدة وتمت مزامنة بياناتك ✓", true);
-          }, function () {
-            setMsg("تم تعيين كلمة السر الجديدة ودخلت حسابك، وستتم المزامنة عند توفر الاتصال.", true);
-          });
-        }, function (e) { rmsg(friendly(e)); });
-    };
-  }
-  function handleRecoveryReturn() {
-    var q = recoveryFromUrl();
-    if (q.error || q.error_code) {
-      cleanUrl();
-      setTimeout(function () {
-        goSettings();
-        setMsg("رابط إعادة التعيين منتهي أو غير صالح. اكتب إيميلك ودوس «نسيت كلمة السر؟» ليصلك رابط جديد.");
-      }, 400);
-      return true;
-    }
-    if (q.type === "recovery" && q.access_token) {
-      showResetForm(q.access_token, q.refresh_token || "");
-      return true;
-    }
-    return false;
-  }
   function goSettings() {
     var b = document.querySelector('.bottom-nav [data-go="settings"]');
     if (b) b.click();
@@ -444,7 +453,6 @@
       brand.appendChild(chip);
     }
     render();
-    var recovering = configured && handleRecoveryReturn();
     window.addEventListener("online", function () {
       updateStatus();
       if (configured && session()) syncNow().then(function () { render(); }).catch(function () { updateStatus(); });
@@ -454,7 +462,7 @@
       if (!document.hidden && isOnline() && configured && session() && isPending())
         syncNow().then(function () { render(); }).catch(function () { updateStatus(); });
     });
-    if (configured && session() && !recovering) {
+    if (configured && session()) {
       if (isOnline()) syncNow().then(function () { render(); }).catch(function () { updateStatus(); });
       else updateStatus();
     }
@@ -466,6 +474,7 @@
     configured: configured, session: session, syncNow: syncNow,
     collectLocal: collectLocal, mergeData: mergeData, mergeDeleted: mergeDeleted, filterDeleted: filterDeleted, render: render,
     isPending: isPending, statusText: statusText,
-    requestReset: requestReset, handleRecoveryReturn: handleRecoveryReturn
+    normalizeNid: normalizeNid,
+    nationalId: function () { return nidFromSession(session()); }
   };
 })();

@@ -46,12 +46,12 @@
   Cache-Control: no-cache, no-store, must-revalidate
 /download-supervisor.html
   Cache-Control: no-cache, no-store, must-revalidate
-/apk-teacher-v53/*
+/apk-teacher-v54/*
   Cache-Control: public, max-age=86400
   Content-Type: application/octet-stream
-/apk-student-v53/*
+/apk-student-v54/*
   Cache-Control: public, max-age=86400
   Content-Type: application/octet-stream
-/apk-supervisor-v4/*
+/apk-supervisor-v5/*
   Cache-Control: public, max-age=86400
   Content-Type: application/octet-stream

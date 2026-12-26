@@ -28,7 +28,7 @@ export default {
     }
 
     // Role APK parts (teacher/student/supervisor): base64 on GitHub, binary here.
-    const roleApk = p.match(/^\/(apk-(?:teacher|student)-v53|apk-supervisor-v4)\/part-(\d{3})$/);
+    const roleApk = p.match(/^\/(apk-(?:teacher|student)-v54|apk-supervisor-v5)\/part-(\d{3})$/);
     if (roleApk) {
       const bytes = await fetchB64('/' + roleApk[1] + '-b64/part-' + roleApk[2] + '.b64');
       if (!bytes) return new Response('not found', {status: 404});
