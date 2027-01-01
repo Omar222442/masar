@@ -4,8 +4,8 @@
 (function () {
   "use strict";
   var CFG = window.MASAR_UPDATE_CONFIG || {};
-  var CURRENT_VERSION = CFG.currentVersion || "2.0";
-  var CURRENT_CODE = Number(CFG.currentCode || 52);
+  var CURRENT_VERSION = CFG.currentVersion || "2.1";
+  var CURRENT_CODE = Number(CFG.currentCode || 61);
   var MANIFEST_URL = CFG.manifestUrl || "version.json";
   var DOWNLOAD_URL = CFG.downloadUrl || "download.html";
   var SNOOZE_KEY = "masar_update_snooze_v1";

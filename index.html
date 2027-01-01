@@ -14,6 +14,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="fonts.css">
 <link rel="stylesheet" href="oneapp.css">
+<link rel="stylesheet" href="golden.css">
 <script>window.MASAR_ONEAPP_ENTRY=true;</script>
 </head>
 <body>
@@ -25,6 +26,7 @@
       <path d="M28 248 L28 154 Q28 118 66 110 Q78 56 154 46 Q216 36 260 20 Q304 36 366 46 Q442 56 454 110 Q492 118 492 154 L492 248"
             fill="none" stroke="#e8d9ae" stroke-width="1.5"/>
     </svg>
+    <img class="brand-logo" src="logo.png" alt="شعار مسار: شجرة فوق مصحف">
     <div class="brand-name">مُسار</div>
     <p class="brand-sub">تطبيق مسار لحلقات تحفيظ القرآن الكريم</p>
     <div class="role-badge" id="roleBadge"></div>
@@ -46,7 +48,7 @@
     </div>
 
     <div class="mode-switch" id="modeSwitch" role="tablist" aria-label="عندك حساب؟ سجل الدخول أو إنشاء حساب">
-      <button type="button" role="tab" id="modeLogin" aria-selected="true">عندك حساب؟ سجل الدخول</button>
+      <button type="button" role="tab" id="modeLogin" aria-selected="true">الدخول</button>
       <button type="button" role="tab" id="modeCreate" aria-selected="false">إنشاء حساب</button>
     </div>
     <p class="mode-note" id="modeNote"></p>
@@ -103,12 +105,13 @@
     <div class="google-row">
       <button type="button" class="google-btn" id="googleBtn" aria-label="الدخول عبر جوجل">
         <svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.7-.4-3.9z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C36.9 39.2 44 34 44 24c0-1.3-.1-2.7-.4-3.9z"/></svg>
+        <span>تسجيل الدخول عبر Google</span>
       </button>
     </div>
     <p class="google-note" id="googleNote">رقم الهوية هو الأساسي ومعرّف حسابك ودورك. جوجل ربط إضافي اختياري من «حسابي» بعد إثبات رقم هويتك، ولا يلغيه.</p>
 
     <button type="button" class="mushaf-btn" id="mushafBtn">المصحف بس — قراءة فقط دون دخول</button>
-    <p class="google-note"><a href="https://chat.whatsapp.com/KJldQEsdBGzIllCwg0umft?s=qt&p=a&iam=2" target="_blank" rel="noopener">مجموعة واتساب «تطبيق مسار»</a> — تحديثات التطبيق وأخبار الحلقات<br><a href="https://chat.whatsapp.com/KJldQEsdBGzIllCwg0umft?s=qt&p=a&iam=2" target="_blank" rel="noopener"><img src="qr-whatsapp.png" alt="QR مجموعة واتساب تطبيق مسار" style="width:110px;height:110px;border-radius:12px;margin-top:8px"></a></p>
+    <div class="wa-card"><a href="https://chat.whatsapp.com/KJldQEsdBGzIllCwg0umft?s=qt&amp;p=a&amp;iam=2" target="_blank" rel="noopener">مجموعة واتساب «تطبيق مسار»</a><p class="google-note" style="margin-top:6px">تحديثات التطبيق وأخبار الحلقات — امسح أو دوس على الرمز</p><a href="https://chat.whatsapp.com/KJldQEsdBGzIllCwg0umft?s=qt&amp;p=a&amp;iam=2" target="_blank" rel="noopener"><img src="qr-whatsapp.png" alt="QR مجموعة واتساب تطبيق مسار"></a></div>
   </section>
 
   <button type="button" class="bottom-link" id="bottomLink"></button>
@@ -122,6 +125,6 @@
 <script src="oneapp-google-hooks.js"></script>
 <script src="oneapp-login.js"></script>
 <script src="update-roles.js"></script>
-<script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});}</script>
+<script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(function(r){r.update();}).catch(function(){});});}</script>
 </body>
 </html>

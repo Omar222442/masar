@@ -57,7 +57,11 @@
   }
 
   /* ---------- حسابات من جداول الطالب ---------- */
-  function lastSc(st) { var a = (st && st.schedules) || []; return a.length ? a[a.length - 1] : null; }
+  function lastSc(st) {
+    var a = (st && st.schedules) || [];
+    if (S() && S().mergeSchedules) a = S().mergeSchedules(a);
+    return a.length ? a[0] : null;
+  }
   function notesOf(sc) {
     if (!sc) return [];
     var out = [], n = (sc.data && sc.data.notes) || sc.notes || {};
@@ -200,16 +204,19 @@
   }
   function saveStudent(st, schedules, msgEl, okText) {
     return S().setSchedules(st, schedules).then(function () {
+      st.schedules = S().mergeSchedules ? S().mergeSchedules(schedules) : schedules;
       serverEvent("masar_teacher_notify_student", { p_student_id: st.id, p_kind: "schedule", p_text: okText });
-      pmsg(msgEl, okText + " ✓");
-    }, function (e) { pmsg(msgEl, S().friendly(e), true); });
+      pmsg(msgEl, okText + " — اتسجلت على السيرفر ✓");
+    }, function (e) { pmsg(msgEl, "ما اتسجلتش على السيرفر: " + S().friendly(e), true); });
   }
   function teacherAction(act, staleSt) {
     /* بيانات حديثة دائمًا (ملاحظة/تقييم حُفظا للتو لا يضيعان) */
     S().listStudents().then(function (all) {
       var st = all.filter(function (x) { return x.id === staleSt.id; })[0] || staleSt;
       teacherActionFresh(act, st);
-    }).catch(function () { teacherActionFresh(act, staleSt); });
+    }).catch(function (e) {
+      openPanel(staleSt.name, '<div class="rf-card"><p class="rf-note">تعذّر جلب أحدث بيانات الطالب من السيرفر دلوقتي، فما عملناش أي تغيير. تأكد من النت وحاول تاني.</p></div>');
+    });
   }
   function teacherActionFresh(act, st) {
     if (act === "archive") {
@@ -217,6 +224,8 @@
       S().archiveStudent(st, arch).then(function () {
         serverEvent("masar_teacher_archive_student", { p_student_id: st.id, p_archived: arch });
         refreshTeacher();
+      }, function (e) {
+        openPanel(st.name, '<div class="rf-card"><p class="rf-note">ما اتسجلتش الأرشفة على السيرفر: ' + esc(S().friendly(e)) + '</p></div>');
       });
       return;
     }
@@ -298,7 +307,7 @@
       ls("masar_projects", []).forEach(function (pr, i) { sources.push({ label: "جدول محفوظ: " + (pr.title || "مشروع"), kind: "project", i: i }); });
       active.forEach(function (st) { (st.schedules || []).forEach(function (sc, j) { sources.push({ label: "جدول " + st.name + ": " + (sc.title || "جدول"), kind: "student", id: st.id, j: j }); }); });
       var p = openPanel("نسخ جدول لعدة طلاب",
-        '<div class="rf-card"><label class="rf-note">الجدول اللي هيتنسخ</label>' +
+         '<div class="rf-card"><p class="rf-note">النسخ هيستبدل جدول كل طالب مختار بالجدول ده على السيرفر، مع الحفاظ على صحّه وتقييمه وملاحظاته، وهيبقى جدول واحد بس عنده.</p><label class="rf-note">الجدول اللي هيتنسخ</label>' +
         '<select id="rfCopySrc">' + (sources.map(function (s, i) { return '<option value="' + i + '">' + esc(s.label) + "</option>"; }).join("") || '<option value="">لا توجد جداول بعد</option>') + "</select>" +
         '<label class="rf-note">الطلاب</label>' +
         (active.map(function (st) { return '<label class="rf-check"><input type="checkbox" class="rfCopyTo" value="' + esc(st.id) + '"> ' + esc(st.name) + "</label>"; }).join("") || '<p class="rf-note">لا يوجد طلاب بعد.</p>') +
@@ -325,8 +334,7 @@
             var copy = clone(template);
             copy.id = "sc" + Date.now() + Math.floor(Math.random() * 1e6);
             copy.at = new Date().toISOString().slice(0, 10);
-            if (copy.data && copy.data.marks) copy.data.marks = { checks: {}, evals: {} };
-            if (copy.data) delete copy.data.notes;
+            /* لا نمسح صح الطالب المستقبِل: الدمج في setSchedules يحفظه */
             return S().setSchedules(st, (st.schedules || []).concat([copy])).then(function () {
               done++;
               serverEvent("masar_teacher_notify_student", { p_student_id: st.id, p_kind: "schedule", p_text: "وصلك جدول جديد من معلمك" });
@@ -334,8 +342,8 @@
           });
         });
         pmsg(m, "جاري النسخ…");
-        chain.then(function () { pmsg(m, "تم نسخ الجدول إلى " + done + " طالب ✓"); refreshTeacher(); },
-          function (e) { pmsg(m, S().friendly(e), true); });
+        chain.then(function () { pmsg(m, "تم نسخ الجدول على السيرفر إلى " + done + " طالب ✓"); refreshTeacher(); },
+          function (e) { pmsg(m, "ما اتسجلش على السيرفر: " + S().friendly(e), true); });
       };
     });
   }
@@ -558,7 +566,8 @@
     p.querySelector("#rfClose2").onclick = closePanel;
     var lo = p.querySelector("#rfIlLogout");
     if (lo) lo.onclick = function () {
-      gateLogout();
+      if (window.__masarConfirmLogout) window.__masarConfirmLogout(gateLogout);
+      else gateLogout();
     };
     var createBtn = p.querySelector("#rfCreateCircle");
     if (createBtn) createBtn.onclick = function () {
@@ -998,7 +1007,7 @@
   function supMoreView() {
     supRender(
       '<div class="rf-card"><h3>' + esc(supProfile.name) + "</h3>" +
-      '<p class="rf-note">حساب مشرف · الإصدار 2.0 · رقم الهوية: <span dir="ltr">' + esc(supProfile.national_id) + "</span>" +
+      '<p class="rf-note">حساب مشرف · الإصدار 2.1 · رقم الهوية: <span dir="ltr">' + esc(supProfile.national_id) + "</span>" +
       (supMode === "trial" ? " · وضع تجريبي محلي" : "") + "</p></div>" +
       prefsHtml() +
       '<div class="rf-card"><h3>التعليمات</h3>' +
@@ -1540,18 +1549,16 @@
     }
   }
   function gateLogout() {
-    if (!window.__masarLogoutConfirmed && window.__masarConfirmLogout) {
-      window.__masarConfirmLogout(function () {
-        window.__masarLogoutConfirmed = true; gateLogout(); });
-      return;
-    }
-    window.__masarLogoutConfirmed = false;
     var IL = window.MasarIdLink;
     closePanel(); supPanelEl = null;
     supProfile = null; supData = null; supComplex = null; supCircle = null;
+    if (window.__masarClearAllSessions) window.__masarClearAllSessions();
     try { localStorage.removeItem("masar_account_session_v1"); } catch (e) {}
     if (window.MasarOneAppGoogle) window.MasarOneAppGoogle.clearOneAppSession();
-    var done = function () { location.replace("index.html?role=" + ROLE); };
+    var done = function () {
+      if (window.__masarClearAllSessions) window.__masarClearAllSessions();
+      location.replace("index.html?role=" + ROLE);
+    };
     if (IL) IL.signOut(ROLE).then(done, done); else done();
   }
   function bridgeAccountSession(mode) {
@@ -1589,10 +1596,9 @@
       }).catch(function (e) {
         var s = IL.getSession(ROLE);
         if (s && s.access_token && e && e.code === "network") { hideGate(); return; }
-        /* الدخول متذكّر: لا نمسح الجلسة عند خطأ عابر؛ يدخل ويعيد
-           التحقق لاحقًا، والخروج يدوي فقط. */
-        if (s && s.access_token) { hideGate(); return; }
-        showGate("انتهت جلستك، ادخل تاني برقم هويتك وكلمة السر.");
+        return IL.signOut(ROLE).then(function () {
+          showGate("انتهت جلستك، ادخل تاني برقم هويتك وكلمة السر.");
+        });
       });
       });
     }).catch(function () { location.replace("index.html?role=" + ROLE); });
@@ -1637,8 +1643,12 @@
     }
     if (ROLE === "supervisor") { location.replace("index.html?role=teacher"); return; }
     if (ROLE === "teacher") {
-      window.addEventListener("masar:logout", function () { window.__masarLogoutConfirmed = true; gateLogout(); });
+      window.addEventListener("masar:logout", function () { gateLogout(); });
       gateCheck();
+    }
+    if (ROLE === "student") {
+      /* خروج الطالب من الإعدادات/حسابي يمسح جلسته نهائيًا ويرجع لصفحة الدخول */
+      window.addEventListener("masar:logout", function () { gateLogout(); });
     }
     var obs = new MutationObserver(function () {
       clearTimeout(timer);

@@ -3,8 +3,8 @@
 (function () {
   "use strict";
   var CFG = window.MASAR_UPDATE_CONFIG || {};
-  var CURRENT_VERSION = CFG.currentVersion || "2.0";
-  var CURRENT_CODE = Number(CFG.currentCode || 58);
+  var CURRENT_VERSION = CFG.currentVersion || "2.1";
+  var CURRENT_CODE = Number(CFG.currentCode || 61);
   function role() {
     if (window.MASAR_APP_MODE === "teacher" || window.MASAR_APP_MODE === "student") return window.MASAR_APP_MODE;
     if (/student\.html/.test(location.pathname)) return "student";
@@ -43,7 +43,7 @@
   }
   function demoInfo() {
     return {
-      version: "2.0", versionCode: CURRENT_CODE + 1, mandatory: false,
+      version: "2.1", versionCode: CURRENT_CODE + 1, mandatory: false,
       title: "فيه تحديث جديد لمسار 🌿",
       notes: "لما ينزل إصدار جديد هتظهر الرسالة دي جوه التطبيق، ودوس «حدّث الآن» يوديك لصفحة التحميل.",
       downloadUrl: downloadUrl()
